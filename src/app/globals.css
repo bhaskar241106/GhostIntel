@@ -1,0 +1,99 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  /* Light Theme — Field Dossier */
+  --bg-main: #F3F2ED;
+  --bg-surface: #FFFFFF;
+  --bg-surface-muted: #EAE8E0;
+  --border-structural: #DCDAD2;
+  --border-subtle: #E6E4DC;
+  --text-primary: #121314;
+  --text-secondary: #5A5C60;
+  --text-muted: #7C7E82;
+  --accent-telemetry: #E0531F;
+  --status-protected: #2B5B44;
+  --status-unknown: #B87B14;
+  --status-exposure: #B82824;
+  --cad-grid-line: rgba(18, 19, 20, 0.05);
+}
+
+.dark {
+  /* Dark Theme — Tactical Obsidian */
+  --bg-main: #0B0C0D;
+  --bg-surface: #131517;
+  --bg-surface-muted: #191C1F;
+  --border-structural: #24272B;
+  --border-subtle: #1D2024;
+  --text-primary: #F3F2EE;
+  --text-secondary: #8A8D91;
+  --text-muted: #5F6368;
+  --accent-telemetry: #F05E29;
+  --status-protected: #3E8262;
+  --status-unknown: #D99621;
+  --status-exposure: #E03A34;
+  --cad-grid-line: rgba(243, 242, 238, 0.035);
+}
+
+* {
+  box-sizing: border-box;
+  border-color: var(--border-structural);
+}
+
+html,
+body {
+  background-color: var(--bg-main);
+  color: var(--text-primary);
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.cad-grid-bg {
+  background-image:
+    linear-gradient(to right, var(--cad-grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--cad-grid-line) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+
+.cad-label {
+  font-family: var(--font-jetbrains-mono), monospace;
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Custom subtle scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--bg-main);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border-structural);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--text-muted);
+}
