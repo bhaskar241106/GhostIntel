@@ -3,7 +3,7 @@
 import * as React from "react";
 import * as THREE from "three";
 import { Canvas, useFrame } from "@react-three/fiber";
-import { ContactShadows, Environment } from "@react-three/drei";
+import { ContactShadows } from "@react-three/drei";
 import type { GhostState } from "@/types/intel";
 
 interface GhostMeshProps {
@@ -216,6 +216,7 @@ export function GhostCanvas({
         <ambientLight intensity={isDark ? 0.55 : 0.85} />
         <directionalLight position={[2.5, 4, 3]} intensity={1.4} castShadow />
         <directionalLight position={[-3, 1.5, -2]} intensity={0.45} />
+        <hemisphereLight args={[isDark ? "#94a3b8" : "#ffffff", "#1e293b", 0.65]} />
         <GhostInstrumentMesh state={state} isDark={isDark} />
         <ContactShadows
           position={[0, -0.92, 0]}
@@ -224,7 +225,6 @@ export function GhostCanvas({
           blur={2.2}
           far={2}
         />
-        <Environment preset="studio" />
       </Canvas>
     </GhostErrorBoundary>
   );

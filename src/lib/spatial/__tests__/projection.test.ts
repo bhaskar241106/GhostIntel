@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { projectLatLonToMeters, rssiToCadHeight } from "../projection";
+import {
+  haversineMeters,
+  isPointInGeofence,
+  projectLatLonToMeters,
+  rssiToCadHeight,
+} from "../projection";
 
 describe("Spatial Metric Projection", () => {
   it("projects origin to (0, 0)", () => {
@@ -11,5 +16,20 @@ describe("Spatial Metric Projection", () => {
   it("maps stronger RSSI to taller CAD structures", () => {
     expect(rssiToCadHeight(-35)).toBeGreaterThan(rssiToCadHeight(-85));
     expect(rssiToCadHeight(null)).toBe(2.0);
+  });
+
+  it("computes haversine distance and geofence containment accurately", () => {
+    const centerLat = 16.495;
+    const centerLon = 80.5;
+    expect(haversineMeters(centerLat, centerLon, centerLat, centerLon)).toBeCloseTo(0, 5);
+
+    // ~111m per 0.001 deg latitude
+    const nearDist = haversineMeters(centerLat, centerLon, centerLat + 0.001, centerLon);
+    expect(nearDist).toBeGreaterThan(100);
+    expect(nearDist).toBeLessThan(120);
+
+    const fence = { lat: centerLat, lon: centerLon, radiusMeters: 150 };
+    expect(isPointInGeofence(centerLat + 0.001, centerLon, fence)).toBe(true);
+    expect(isPointInGeofence(centerLat + 0.005, centerLon, fence)).toBe(false);
   });
 });

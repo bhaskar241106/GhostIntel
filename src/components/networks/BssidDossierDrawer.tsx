@@ -26,14 +26,21 @@ export function AuthBadge({
     PROTECTED: "border-protected text-protected bg-protected/10",
     UNKNOWN: "border-border text-text-secondary bg-surface-muted",
   };
+  const labels: Record<AuthClassification, string> = {
+    OPEN: "Open (No Password)",
+    ENHANCED_OPEN: "Enhanced Open",
+    PROTECTED: "Protected",
+    UNKNOWN: "Unknown",
+  };
   return (
     <span
       className={`inline-flex items-center gap-1 px-2 py-0.5 border text-[10px] font-mono uppercase tracking-wider ${styles[classification]}`}
+      title={labels[classification]}
     >
       {classification === "OPEN" && <ShieldAlert className="w-3 h-3" />}
       {classification === "PROTECTED" && <ShieldCheck className="w-3 h-3" />}
       {classification === "UNKNOWN" && <HelpCircle className="w-3 h-3" />}
-      {classification}
+      {labels[classification]}
     </span>
   );
 }

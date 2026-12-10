@@ -21,7 +21,7 @@ import { GhostCompanion } from "@/components/ghost/GhostCompanion";
 import type { GhostState } from "@/types/intel";
 
 export default function DashboardPage() {
-  const { surveys, isSupabaseConfigured } = useWorkspace();
+  const { surveys, isSupabaseConfigured, isLocalMode } = useWorkspace();
   const { accessPoints, observations, importFiles, isLoading, error } =
     useTelemetryData();
 
@@ -66,10 +66,10 @@ export default function DashboardPage() {
 
   const authChartData = React.useMemo(
     () => [
-      { name: "PROTECTED", count: metrics.protectedAps, color: "var(--status-protected)" },
-      { name: "ENHANCED_OPEN", count: metrics.enhancedOpenAps, color: "var(--status-unknown)" },
-      { name: "OPEN", count: metrics.openAps, color: "var(--status-exposure)" },
-      { name: "UNKNOWN", count: metrics.unknownAps, color: "var(--text-secondary)" },
+      { name: "Protected", count: metrics.protectedAps, color: "var(--status-protected)" },
+      { name: "Enhanced Open", count: metrics.enhancedOpenAps, color: "var(--status-unknown)" },
+      { name: "Open", count: metrics.openAps, color: "var(--status-exposure)" },
+      { name: "Unknown", count: metrics.unknownAps, color: "var(--text-secondary)" },
     ],
     [metrics]
   );
@@ -171,7 +171,7 @@ export default function DashboardPage() {
   }, [isLoading, observations.length, metrics.openAps, lastCompletedImport]);
 
   const ghostMessage = React.useMemo(() => {
-    if (!isSupabaseConfigured) {
+    if (!isLocalMode && !isSupabaseConfigured) {
       return "Supabase backend unconfigured. Telemetry persistence inactive.";
     }
     if (isLoading) return "Analyzing observation records.";
@@ -183,7 +183,7 @@ export default function DashboardPage() {
       return "Insufficient location accuracy on subset of observations.";
     }
     return "Data validation complete.";
-  }, [isSupabaseConfigured, isLoading, observations.length, metrics]);
+  }, [isLocalMode, isSupabaseConfigured, isLoading, observations.length, metrics]);
 
   return (
     <div className="space-y-5 max-w-7xl mx-auto">
@@ -191,16 +191,16 @@ export default function DashboardPage() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
         <div className="lg:col-span-7 border border-border bg-surface p-5 flex flex-col justify-between gap-4">
           <div>
-            <div className="cad-label">SYS.00 // COMMAND CENTER</div>
+            <div className="cad-label">WI-FI WORKSPACE OVERVIEW</div>
             <h1 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight mt-1">
-              GHOST INTEL // COMMAND CENTER
+              Ghost Intel Dashboard
             </h1>
             <p className="text-xs font-mono text-text-secondary mt-2">
               {lastCompletedImport
-                ? `ACTIVE CAPTURE: ${lastCompletedImport.filename} (${new Date(
+                ? `Latest Scan: ${lastCompletedImport.filename} (${new Date(
                     lastCompletedImport.completed_at ?? lastCompletedImport.created_at
                   ).toLocaleString()})`
-                : "NO ACTIVE CAPTURE // INGEST GHOSTESP CSV TO INITIALIZE TELEMETRY"}
+                : "No scans uploaded yet — upload a CSV file or load the sample scan to begin."}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -209,14 +209,14 @@ export default function DashboardPage() {
               className="h-10 px-4 bg-telemetry text-white font-mono text-xs uppercase tracking-wider flex items-center gap-2 hover:opacity-90"
             >
               <Upload className="w-3.5 h-3.5" />
-              <span>Ingest Capture CSV</span>
+              <span>Upload Scan CSV</span>
             </Link>
             <Link
               href="/map"
               className="h-10 px-4 border border-border bg-bg text-text-primary font-mono text-xs uppercase tracking-wider flex items-center gap-2 hover:bg-surface-muted"
             >
               <Compass className="w-3.5 h-3.5 text-telemetry" />
-              <span>Open RF Spatial Field</span>
+              <span>Open Map &amp; Geofence</span>
             </Link>
           </div>
         </div>
@@ -243,47 +243,47 @@ export default function DashboardPage() {
       {/* B. Live Intelligence Metrics Strip */}
       <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2.5">
         <MetricTile
-          label="OBSERVATIONS"
-          unit="observation rows"
+          label="TOTAL SCANS"
+          unit="recorded readings"
           value={metrics.totalObservations}
         />
         <MetricTile
-          label="UNIQUE BSSIDS"
+          label="ROUTERS (MAC)"
           unit="unique access points"
           value={metrics.uniqueBssids}
           highlight
         />
         <MetricTile
-          label="UNIQUE SSIDS"
+          label="WI-FI NAMES"
           unit="unique SSIDs"
           value={metrics.uniqueSsids}
         />
         <MetricTile
-          label="SURVEYS"
-          unit="survey sessions"
+          label="SESSIONS"
+          unit="scan surveys"
           value={metrics.surveysCount}
         />
         <MetricTile
-          label="OPEN AUTH"
-          unit="unique access points"
+          label="OPEN WI-FI"
+          unit="no password"
           value={metrics.openAps}
           tone="exposure"
         />
         <MetricTile
           label="PROTECTED"
-          unit="unique access points"
+          unit="WPA2 / WPA3"
           value={metrics.protectedAps}
           tone="protected"
         />
         <MetricTile
           label="ENHANCED OPEN"
-          unit="unique access points"
+          unit="OWE public"
           value={metrics.enhancedOpenAps}
           tone="unknown"
         />
         <MetricTile
-          label="UNKNOWN AUTH"
-          unit="unique access points"
+          label="UNKNOWN"
+          unit="unclear security"
           value={metrics.unknownAps}
           tone="muted"
         />

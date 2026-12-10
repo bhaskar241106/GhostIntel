@@ -3,6 +3,7 @@
 import * as React from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useWorkspace } from "@/components/providers/WorkspaceProvider";
+import { getLocalTelemetry } from "@/lib/local/local-store";
 import type {
   AccessPointRecord,
   ImportFileRecord,
@@ -19,7 +20,8 @@ export interface TelemetryDataset {
 }
 
 export function useTelemetryData(): TelemetryDataset {
-  const { workspace, selectedSurveyId, isSupabaseConfigured } = useWorkspace();
+  const { workspace, selectedSurveyId, isSupabaseConfigured, isLocalMode } =
+    useWorkspace();
   const [accessPoints, setAccessPoints] = React.useState<AccessPointRecord[]>(
     []
   );
@@ -31,6 +33,23 @@ export function useTelemetryData(): TelemetryDataset {
   const [error, setError] = React.useState<string | null>(null);
 
   const reload = React.useCallback(async () => {
+    setIsLoading(true);
+    setError(null);
+
+    if (isLocalMode) {
+      try {
+        const local = await getLocalTelemetry(selectedSurveyId);
+        setAccessPoints(local.accessPoints);
+        setObservations(local.observations);
+        setImportFiles(local.importFiles);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Failed to load telemetry");
+      } finally {
+        setIsLoading(false);
+      }
+      return;
+    }
+
     if (!isSupabaseConfigured || !workspace) {
       setAccessPoints([]);
       setObservations([]);
@@ -44,9 +63,6 @@ export function useTelemetryData(): TelemetryDataset {
       setIsLoading(false);
       return;
     }
-
-    setIsLoading(true);
-    setError(null);
 
     try {
       let obsQuery = supabase
@@ -86,7 +102,6 @@ export function useTelemetryData(): TelemetryDataset {
       const obsList = (obsRes.data as ObservationRecord[]) ?? [];
       const allAps = (apRes.data as AccessPointRecord[]) ?? [];
 
-      // If filtering by survey, scope accessPoints to BSSIDs observed in that survey
       let scopedAps = allAps;
       if (selectedSurveyId !== "all") {
         const surveyBssids = new Set(obsList.map((o) => o.bssid));
@@ -101,7 +116,7 @@ export function useTelemetryData(): TelemetryDataset {
     } finally {
       setIsLoading(false);
     }
-  }, [workspace, selectedSurveyId, isSupabaseConfigured]);
+  }, [workspace, selectedSurveyId, isSupabaseConfigured, isLocalMode]);
 
   React.useEffect(() => {
     void reload();

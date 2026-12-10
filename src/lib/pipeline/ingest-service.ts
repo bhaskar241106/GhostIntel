@@ -1,8 +1,20 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { IngestionStage } from "@/types/intel";
+import type {
+  AccessPointRecord,
+  ImportFileRecord,
+  IngestionStage,
+  ObservationRecord,
+  Survey,
+} from "@/types/intel";
 import { parseGhostEspCsv, type ParseCsvResult } from "./csv-parser";
 import { sha256Hex } from "./hash";
-import { aggregateByBssid } from "./aggregate";
+import { aggregateByBssid, type AggregatedAccessPoint } from "./aggregate";
+import {
+  generateLocalId,
+  getAllLocal,
+  LOCAL_WORKSPACE_ID,
+  putManyLocal,
+} from "@/lib/local/local-store";
 
 export interface IngestReceipt {
   importFileId: string;
@@ -31,6 +43,353 @@ export interface IngestOptions {
   surveyName?: string;
   existingSurveyId?: string;
   onStageChange?: (stage: IngestionStage) => void;
+}
+
+export interface LocalIngestOptions {
+  file: File;
+  surveyName?: string;
+  existingSurveyId?: string;
+  onStageChange?: (stage: IngestionStage) => void;
+}
+
+type MergedApPayload = Omit<AccessPointRecord, "id"> & {
+  id?: string;
+  updated_at?: string;
+};
+
+function mergeAggregatedAp(
+  prev: Partial<AccessPointRecord> | undefined,
+  ap: AggregatedAccessPoint,
+  workspaceId: string
+): { record: MergedApPayload; isNew: boolean } {
+  if (!prev) {
+    return {
+      isNew: true,
+      record: {
+        workspace_id: workspaceId,
+        bssid: ap.bssid,
+        primary_ssid: ap.primarySsid,
+        is_hidden_ssid: ap.isHiddenSsid,
+        observed_ssids: ap.observedSsids,
+        auth_classification: ap.authClassification,
+        classification_reason: ap.classificationReason,
+        raw_auth_modes: ap.rawAuthModes,
+        deprecated_crypto: ap.deprecatedCrypto,
+        deprecated_crypto_details: ap.deprecatedCryptoDetails,
+        auth_changed: ap.authChanged,
+        ssid_collision: ap.ssidCollision,
+        observation_count: ap.observationCount,
+        peak_rssi: ap.peakRssi,
+        weakest_rssi: ap.weakestRssi,
+        avg_rssi: ap.avgRssi,
+        channels_observed: ap.channelsObserved,
+        best_accuracy_meters: ap.bestAccuracyMeters,
+        first_seen: ap.firstSeen,
+        last_seen: ap.lastSeen,
+      },
+    };
+  }
+
+  const mergedSsids = Array.from(
+    new Set([...(prev.observed_ssids ?? []), ...ap.observedSsids])
+  );
+  const mergedAuthModes = Array.from(
+    new Set([...(prev.raw_auth_modes ?? []), ...ap.rawAuthModes])
+  );
+  const mergedChannels = Array.from(
+    new Set([...(prev.channels_observed ?? []), ...ap.channelsObserved])
+  ).sort((a, b) => a - b);
+
+  const totalCount = (prev.observation_count ?? 0) + ap.observationCount;
+  const peakRssi =
+    prev.peak_rssi !== null && prev.peak_rssi !== undefined && ap.peakRssi !== null
+      ? Math.max(prev.peak_rssi, ap.peakRssi)
+      : prev.peak_rssi ?? ap.peakRssi;
+  const weakestRssi =
+    prev.weakest_rssi !== null &&
+    prev.weakest_rssi !== undefined &&
+    ap.weakestRssi !== null
+      ? Math.min(prev.weakest_rssi, ap.weakestRssi)
+      : prev.weakest_rssi ?? ap.weakestRssi;
+
+  let avgRssi = ap.avgRssi;
+  if (
+    prev.avg_rssi !== null &&
+    prev.avg_rssi !== undefined &&
+    ap.avgRssi !== null &&
+    totalCount > 0
+  ) {
+    avgRssi = Number(
+      (
+        (Number(prev.avg_rssi) * (prev.observation_count ?? 0) +
+          ap.avgRssi * ap.observationCount) /
+        totalCount
+      ).toFixed(2)
+    );
+  } else {
+    avgRssi = prev.avg_rssi ?? ap.avgRssi;
+  }
+
+  const bestAccuracy =
+    prev.best_accuracy_meters !== null &&
+    prev.best_accuracy_meters !== undefined &&
+    ap.bestAccuracyMeters !== null
+      ? Math.min(Number(prev.best_accuracy_meters), ap.bestAccuracyMeters)
+      : prev.best_accuracy_meters ?? ap.bestAccuracyMeters;
+
+  const firstSeen =
+    prev.first_seen && ap.firstSeen
+      ? prev.first_seen < ap.firstSeen
+        ? prev.first_seen
+        : ap.firstSeen
+      : prev.first_seen ?? ap.firstSeen;
+  const lastSeen =
+    prev.last_seen && ap.lastSeen
+      ? prev.last_seen > ap.lastSeen
+        ? prev.last_seen
+        : ap.lastSeen
+      : prev.last_seen ?? ap.lastSeen;
+
+  const authChanged =
+    Boolean(prev.auth_changed) ||
+    ap.authChanged ||
+    prev.auth_classification !== ap.authClassification;
+
+  return {
+    isNew: false,
+    record: {
+      ...(prev.id ? { id: prev.id } : {}),
+      workspace_id: workspaceId,
+      bssid: ap.bssid,
+      primary_ssid: ap.primarySsid ?? prev.primary_ssid ?? null,
+      is_hidden_ssid: mergedSsids.length === 0,
+      observed_ssids: mergedSsids,
+      auth_classification: ap.authClassification,
+      classification_reason: ap.classificationReason,
+      raw_auth_modes: mergedAuthModes,
+      deprecated_crypto: Boolean(prev.deprecated_crypto) || ap.deprecatedCrypto,
+      deprecated_crypto_details:
+        ap.deprecatedCryptoDetails ?? prev.deprecated_crypto_details ?? null,
+      auth_changed: authChanged,
+      ssid_collision: Boolean(prev.ssid_collision) || ap.ssidCollision,
+      observation_count: totalCount,
+      peak_rssi: peakRssi ?? null,
+      weakest_rssi: weakestRssi ?? null,
+      avg_rssi: avgRssi ?? null,
+      channels_observed: mergedChannels,
+      best_accuracy_meters: bestAccuracy ?? null,
+      first_seen: firstSeen ?? null,
+      last_seen: lastSeen ?? null,
+      updated_at: new Date().toISOString(),
+    },
+  };
+}
+
+function buildObservationRow(
+  o: ParseCsvResult["validObservations"][number],
+  ids: {
+    workspaceId: string;
+    surveyId: string;
+    scanBatchId: string;
+    importFileId: string;
+    accessPointId: string;
+  }
+) {
+  return {
+    workspace_id: ids.workspaceId,
+    survey_id: ids.surveyId,
+    scan_batch_id: ids.scanBatchId,
+    import_file_id: ids.importFileId,
+    access_point_id: ids.accessPointId,
+    bssid: o.bssid,
+    ssid: o.ssid,
+    is_hidden_ssid: o.isHiddenSsid,
+    raw_auth_mode: o.rawAuthMode,
+    auth_classification: o.authClassification,
+    classification_reason: o.classificationReason,
+    deprecated_crypto: o.deprecatedCrypto,
+    observed_at: o.observedAt,
+    raw_first_seen: o.rawFirstSeen,
+    channel: o.channel,
+    frequency_mhz: o.frequencyMhz,
+    rssi: o.rssi,
+    latitude: o.latitude,
+    longitude: o.longitude,
+    altitude_meters: o.altitudeMeters,
+    accuracy_meters: o.accuracyMeters,
+    has_valid_gps: o.hasValidGps,
+    rcois: o.rcois,
+    mfgr_id: o.mfgrId,
+    radio_type: o.radioType,
+    raw_record: o.rawRecord,
+    observation_fingerprint: o.observationFingerprint,
+  };
+}
+
+export async function ingestGhostEspCsvLocal({
+  file,
+  surveyName,
+  existingSurveyId,
+  onStageChange,
+}: LocalIngestOptions): Promise<IngestReceipt> {
+  const reportStage = (stage: IngestionStage) => onStageChange?.(stage);
+
+  reportStage("uploading");
+  const buffer = await file.arrayBuffer();
+  const sha256 = await sha256Hex(buffer);
+
+  reportStage("validating");
+  const existingImports = await getAllLocal<ImportFileRecord>("import_files");
+  const dupFile = existingImports.find((f) => f.sha256 === sha256);
+  if (dupFile) {
+    throw new Error(
+      `Duplicate file blocked (SHA-256 match): "${dupFile.filename}" was already imported into this workspace.`
+    );
+  }
+
+  reportStage("parsing");
+  const text = new TextDecoder("utf-8").decode(buffer);
+
+  reportStage("normalizing");
+  const parsed = await parseGhostEspCsv(text);
+  if (parsed.validObservations.length === 0) {
+    throw new Error(
+      `No valid observations found in "${file.name}". ${parsed.rejectedRows.length} rows rejected.`
+    );
+  }
+
+  reportStage("deduplicating");
+  reportStage("classifying");
+  const aggregatedAps = aggregateByBssid(parsed.validObservations);
+
+  reportStage("persisting");
+  const nowIso = new Date().toISOString();
+  const existingSurveys = await getAllLocal<Survey>("surveys");
+
+  let surveyId = existingSurveyId ?? "";
+  let resolvedSurveyName =
+    surveyName?.trim() || file.name.replace(/\.csv$/i, "");
+
+  if (!surveyId) {
+    const timestamps = parsed.validObservations
+      .map((o) => o.observedAt)
+      .filter((t): t is string => Boolean(t))
+      .sort();
+
+    surveyId = generateLocalId();
+    const newSurvey: Survey = {
+      id: surveyId,
+      workspace_id: LOCAL_WORKSPACE_ID,
+      name: resolvedSurveyName,
+      description: null,
+      location_label: null,
+      started_at: timestamps[0] ?? null,
+      ended_at: timestamps[timestamps.length - 1] ?? null,
+      created_at: nowIso,
+    };
+    await putManyLocal("surveys", [newSurvey]);
+  } else {
+    const found = existingSurveys.find((s) => s.id === surveyId);
+    if (found?.name) resolvedSurveyName = found.name;
+  }
+
+  const scanBatchId = generateLocalId();
+  const importFileId = generateLocalId();
+  const gpsObservationsCount = parsed.validObservations.filter(
+    (o) => o.hasValidGps
+  ).length;
+
+  const existingAps = await getAllLocal<AccessPointRecord>("access_points");
+  const existingMap = new Map(existingAps.map((ap) => [ap.bssid, ap]));
+
+  let newBssidsCount = 0;
+  const apRecordsToPut: AccessPointRecord[] = [];
+  const apIdByBssid = new Map<string, string>();
+
+  for (const ap of aggregatedAps) {
+    const prev = existingMap.get(ap.bssid);
+    const { record, isNew } = mergeAggregatedAp(prev, ap, LOCAL_WORKSPACE_ID);
+    if (isNew) newBssidsCount++;
+    const apId = prev?.id ?? generateLocalId();
+    apIdByBssid.set(ap.bssid, apId);
+    const { updated_at: _u, ...rest } = record;
+    apRecordsToPut.push({ ...rest, id: apId });
+  }
+
+  await putManyLocal("access_points", apRecordsToPut);
+
+  const existingObs = await getAllLocal<ObservationRecord>("observations");
+  const existingFingerprints = new Set(
+    existingObs
+      .filter((o) => o.survey_id === surveyId)
+      .map((o) => o.observation_fingerprint)
+  );
+
+  const obsToPut: ObservationRecord[] = [];
+  for (const o of parsed.validObservations) {
+    if (existingFingerprints.has(o.observationFingerprint)) continue;
+    existingFingerprints.add(o.observationFingerprint);
+    const base = buildObservationRow(o, {
+      workspaceId: LOCAL_WORKSPACE_ID,
+      surveyId,
+      scanBatchId,
+      importFileId,
+      accessPointId: apIdByBssid.get(o.bssid)!,
+    });
+    const { raw_record: _raw, ...obsFields } = base;
+    obsToPut.push({
+      ...obsFields,
+      id: generateLocalId(),
+      created_at: nowIso,
+    });
+  }
+
+  await putManyLocal("observations", obsToPut);
+
+  const importRecord: ImportFileRecord = {
+    id: importFileId,
+    workspace_id: LOCAL_WORKSPACE_ID,
+    survey_id: surveyId,
+    scan_batch_id: scanBatchId,
+    filename: file.name,
+    file_size_bytes: file.size,
+    sha256,
+    status: "completed",
+    has_wigle_preamble: parsed.hasWiglePreamble,
+    total_rows: parsed.totalRows,
+    valid_rows: parsed.validObservations.length,
+    invalid_rows: parsed.rejectedRows.length,
+    duplicate_rows: parsed.duplicateRowsInFile,
+    unique_bssids_indexed: aggregatedAps.length,
+    new_bssids_count: newBssidsCount,
+    gps_observations_count: gpsObservationsCount,
+    warnings_count: parsed.warnings.length,
+    error_message: null,
+    created_at: nowIso,
+    completed_at: new Date().toISOString(),
+  };
+
+  await putManyLocal("import_files", [importRecord]);
+  reportStage("completed");
+
+  return {
+    importFileId,
+    surveyId,
+    surveyName: resolvedSurveyName,
+    filename: file.name,
+    sha256,
+    hasWiglePreamble: parsed.hasWiglePreamble,
+    totalRows: parsed.totalRows,
+    validObservations: parsed.validObservations.length,
+    uniqueBssidsIndexed: aggregatedAps.length,
+    newBssidsCount,
+    gpsObservationsCount,
+    invalidRowsDropped: parsed.rejectedRows.length,
+    duplicateObservations: parsed.duplicateRowsInFile,
+    warningsCount: parsed.warnings.length,
+    rejectedRows: parsed.rejectedRows,
+    warnings: parsed.warnings,
+  };
 }
 
 export async function ingestGhostEspCsv({
@@ -184,113 +543,14 @@ export async function ingestGhostEspCsv({
 
     let newBssidsCount = 0;
     const apUpserts = aggregatedAps.map((ap) => {
-      const prev = existingMap.get(ap.bssid);
-      if (!prev) {
-        newBssidsCount++;
-        return {
-          workspace_id: workspaceId,
-          bssid: ap.bssid,
-          primary_ssid: ap.primarySsid,
-          is_hidden_ssid: ap.isHiddenSsid,
-          observed_ssids: ap.observedSsids,
-          auth_classification: ap.authClassification,
-          classification_reason: ap.classificationReason,
-          raw_auth_modes: ap.rawAuthModes,
-          deprecated_crypto: ap.deprecatedCrypto,
-          deprecated_crypto_details: ap.deprecatedCryptoDetails,
-          auth_changed: ap.authChanged,
-          ssid_collision: ap.ssidCollision,
-          observation_count: ap.observationCount,
-          peak_rssi: ap.peakRssi,
-          weakest_rssi: ap.weakestRssi,
-          avg_rssi: ap.avgRssi,
-          channels_observed: ap.channelsObserved,
-          best_accuracy_meters: ap.bestAccuracyMeters,
-          first_seen: ap.firstSeen,
-          last_seen: ap.lastSeen,
-        };
-      }
-
-      const mergedSsids = Array.from(
-        new Set([...(prev.observed_ssids ?? []), ...ap.observedSsids])
+      const { record, isNew } = mergeAggregatedAp(
+        existingMap.get(ap.bssid),
+        ap,
+        workspaceId
       );
-      const mergedAuthModes = Array.from(
-        new Set([...(prev.raw_auth_modes ?? []), ...ap.rawAuthModes])
-      );
-      const mergedChannels = Array.from(
-        new Set([...(prev.channels_observed ?? []), ...ap.channelsObserved])
-      ).sort((a, b) => a - b);
-
-      const totalCount = (prev.observation_count ?? 0) + ap.observationCount;
-      const peakRssi =
-        prev.peak_rssi !== null && ap.peakRssi !== null
-          ? Math.max(prev.peak_rssi, ap.peakRssi)
-          : prev.peak_rssi ?? ap.peakRssi;
-      const weakestRssi =
-        prev.weakest_rssi !== null && ap.weakestRssi !== null
-          ? Math.min(prev.weakest_rssi, ap.weakestRssi)
-          : prev.weakest_rssi ?? ap.weakestRssi;
-
-      let avgRssi = ap.avgRssi;
-      if (prev.avg_rssi !== null && ap.avgRssi !== null && totalCount > 0) {
-        avgRssi = Number(
-          (
-            (Number(prev.avg_rssi) * (prev.observation_count ?? 0) +
-              ap.avgRssi * ap.observationCount) /
-            totalCount
-          ).toFixed(2)
-        );
-      } else {
-        avgRssi = prev.avg_rssi ?? ap.avgRssi;
-      }
-
-      const bestAccuracy =
-        prev.best_accuracy_meters !== null && ap.bestAccuracyMeters !== null
-          ? Math.min(Number(prev.best_accuracy_meters), ap.bestAccuracyMeters)
-          : prev.best_accuracy_meters ?? ap.bestAccuracyMeters;
-
-      const firstSeen =
-        prev.first_seen && ap.firstSeen
-          ? prev.first_seen < ap.firstSeen
-            ? prev.first_seen
-            : ap.firstSeen
-          : prev.first_seen ?? ap.firstSeen;
-      const lastSeen =
-        prev.last_seen && ap.lastSeen
-          ? prev.last_seen > ap.lastSeen
-            ? prev.last_seen
-            : ap.lastSeen
-          : prev.last_seen ?? ap.lastSeen;
-
-      const authChanged =
-        Boolean(prev.auth_changed) ||
-        ap.authChanged ||
-        prev.auth_classification !== ap.authClassification;
-
-      return {
-        workspace_id: workspaceId,
-        bssid: ap.bssid,
-        primary_ssid: ap.primarySsid ?? prev.primary_ssid,
-        is_hidden_ssid: mergedSsids.length === 0,
-        observed_ssids: mergedSsids,
-        auth_classification: ap.authClassification,
-        classification_reason: ap.classificationReason,
-        raw_auth_modes: mergedAuthModes,
-        deprecated_crypto: Boolean(prev.deprecated_crypto) || ap.deprecatedCrypto,
-        deprecated_crypto_details:
-          ap.deprecatedCryptoDetails ?? prev.deprecated_crypto_details,
-        auth_changed: authChanged,
-        ssid_collision: Boolean(prev.ssid_collision) || ap.ssidCollision,
-        observation_count: totalCount,
-        peak_rssi: peakRssi,
-        weakest_rssi: weakestRssi,
-        avg_rssi: avgRssi,
-        channels_observed: mergedChannels,
-        best_accuracy_meters: bestAccuracy,
-        first_seen: firstSeen,
-        last_seen: lastSeen,
-        updated_at: new Date().toISOString(),
-      };
+      if (isNew) newBssidsCount++;
+      const { id: _id, ...upsertPayload } = record;
+      return upsertPayload;
     });
 
     const { data: upsertedAps, error: apErr } = await supabase
@@ -307,35 +567,15 @@ export async function ingestGhostEspCsv({
     );
 
     // 5. Insert observations in chunks of 500
-    const obsRows = parsed.validObservations.map((o) => ({
-      workspace_id: workspaceId,
-      survey_id: surveyId,
-      scan_batch_id: batch.id,
-      import_file_id: importRecord.id,
-      access_point_id: apIdByBssid.get(o.bssid)!,
-      bssid: o.bssid,
-      ssid: o.ssid,
-      is_hidden_ssid: o.isHiddenSsid,
-      raw_auth_mode: o.rawAuthMode,
-      auth_classification: o.authClassification,
-      classification_reason: o.classificationReason,
-      deprecated_crypto: o.deprecatedCrypto,
-      observed_at: o.observedAt,
-      raw_first_seen: o.rawFirstSeen,
-      channel: o.channel,
-      frequency_mhz: o.frequencyMhz,
-      rssi: o.rssi,
-      latitude: o.latitude,
-      longitude: o.longitude,
-      altitude_meters: o.altitudeMeters,
-      accuracy_meters: o.accuracyMeters,
-      has_valid_gps: o.hasValidGps,
-      rcois: o.rcois,
-      mfgr_id: o.mfgrId,
-      radio_type: o.radioType,
-      raw_record: o.rawRecord,
-      observation_fingerprint: o.observationFingerprint,
-    }));
+    const obsRows = parsed.validObservations.map((o) =>
+      buildObservationRow(o, {
+        workspaceId,
+        surveyId,
+        scanBatchId: batch.id,
+        importFileId: importRecord.id,
+        accessPointId: apIdByBssid.get(o.bssid)!,
+      })
+    );
 
     for (let i = 0; i < obsRows.length; i += 500) {
       const chunk = obsRows.slice(i, i + 500);

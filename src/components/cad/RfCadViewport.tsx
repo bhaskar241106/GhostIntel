@@ -199,7 +199,7 @@ function ReceiverOriginReticle({ isDark }: { isDark: boolean }) {
       </mesh>
       <Line points={crossPointsX} color={ringColor} lineWidth={1.2} />
       <Line points={crossPointsZ} color={ringColor} lineWidth={1.2} />
-      <Html position={[0, 0.5, 0]} center distanceFactor={35}>
+      <Html position={[0, 1.3, 0]} center distanceFactor={35}>
         <div className="px-1.5 py-0.5 bg-surface/90 border border-border text-[9px] font-mono text-telemetry whitespace-nowrap pointer-events-none">
           0.00m, 0.00m
         </div>
@@ -299,31 +299,32 @@ export function RfCadViewport({
 
   return (
     <div className="relative w-full h-full min-h-[380px] border border-border bg-bg overflow-hidden">
-      {/* Camera Controls */}
-      <div className="absolute top-2.5 left-2.5 z-20 flex flex-wrap items-center gap-1">
-        {(["ISOMETRIC", "TOP", "ELEVATION", "RESET"] as CameraPreset[]).map(
-          (mode) => (
-            <button
-              key={mode}
-              type="button"
-              onClick={() => triggerCamera(mode)}
-              className={`h-8 px-2.5 border text-[10px] font-mono uppercase tracking-wider transition-colors ${
-                preset === mode
-                  ? "border-telemetry bg-surface text-telemetry"
-                  : "border-border bg-surface/90 text-text-secondary hover:text-text-primary"
-              }`}
-            >
-              {mode === "TOP" ? "TOP ORTHO" : mode}
-            </button>
-          )
-        )}
-      </div>
+      {/* Top Overlay Bar: Camera Controls + Spatial Telemetry */}
+      <div className="absolute top-2.5 left-2.5 right-2.5 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+        <div className="flex flex-wrap items-center gap-1 pointer-events-auto">
+          {(["ISOMETRIC", "TOP", "ELEVATION", "RESET"] as CameraPreset[]).map(
+            (mode) => (
+              <button
+                key={mode}
+                type="button"
+                onClick={() => triggerCamera(mode)}
+                className={`h-8 px-2.5 border text-[10px] font-mono uppercase tracking-wider transition-colors ${
+                  preset === mode
+                    ? "border-telemetry bg-surface text-telemetry"
+                    : "border-border bg-surface/90 text-text-secondary hover:text-text-primary"
+                }`}
+              >
+                {mode === "TOP" ? "TOP ORTHO" : mode}
+              </button>
+            )
+          )}
+        </div>
 
-      {/* Spatial Telemetry Header */}
-      <div className="absolute top-2.5 right-2.5 z-20 bg-surface/90 border border-border px-2.5 py-1.5 text-[10px] font-mono text-text-secondary">
-        {spatial.nodes.length > 0
-          ? `LOCAL METRIC FIELD // ${spatial.nodes.length} BSSIDS`
-          : "0.00m, 0.00m // AWAITING GPS TELEMETRY"}
+        <div className="bg-surface/90 border border-border px-2.5 py-1.5 text-[10px] font-mono text-text-secondary pointer-events-auto">
+          {spatial.nodes.length > 0
+            ? `3D SIGNAL VIEW // ${spatial.nodes.length} NETWORKS`
+            : "0.00m, 0.00m // AWAITING GPS TELEMETRY"}
+        </div>
       </div>
 
       <CadErrorBoundary fallback={fallback2D}>

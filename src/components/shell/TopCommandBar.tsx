@@ -16,6 +16,7 @@ interface TopCommandBarProps {
   onSelectSurvey?: (surveyId: string) => void;
   userEmail: string | null;
   systemAlertsCount?: number;
+  isLocalMode?: boolean;
 }
 
 export function TopCommandBar({
@@ -25,6 +26,7 @@ export function TopCommandBar({
   onSelectSurvey,
   userEmail,
   systemAlertsCount = 0,
+  isLocalMode = false,
 }: TopCommandBarProps) {
   const pathname = usePathname();
   const router = useRouter();
@@ -137,25 +139,27 @@ export function TopCommandBar({
         </div>
 
         {/* Account / Sign Out */}
-        {userEmail ? (
-          <button
-            type="button"
-            onClick={handleSignOut}
-            className="h-9 min-w-[44px] border border-border bg-surface hover:bg-surface-muted px-2.5 flex items-center justify-center gap-1.5 text-xs font-mono text-text-secondary hover:text-text-primary"
-            title={`Signed in as ${userEmail} — Click to sign out`}
-            aria-label="Sign out"
-          >
-            <LogOut className="w-3.5 h-3.5" />
-          </button>
-        ) : (
-          <Link
-            href="/login"
-            className="h-9 min-w-[44px] border border-border bg-surface hover:bg-surface-muted px-2.5 flex items-center justify-center gap-1.5 text-xs font-mono text-text-secondary hover:text-text-primary"
-            title="Sign in"
-            aria-label="Sign in"
-          >
-            <User className="w-3.5 h-3.5" />
-          </Link>
+        {!isLocalMode && (
+          userEmail ? (
+            <button
+              type="button"
+              onClick={handleSignOut}
+              className="h-9 min-w-[44px] border border-border bg-surface hover:bg-surface-muted px-2.5 flex items-center justify-center gap-1.5 text-xs font-mono text-text-secondary hover:text-text-primary"
+              title={`Signed in as ${userEmail} — Click to sign out`}
+              aria-label="Sign out"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+            </button>
+          ) : (
+            <Link
+              href="/login"
+              className="h-9 min-w-[44px] border border-border bg-surface hover:bg-surface-muted px-2.5 flex items-center justify-center gap-1.5 text-xs font-mono text-text-secondary hover:text-text-primary"
+              title="Sign in"
+              aria-label="Sign in"
+            >
+              <User className="w-3.5 h-3.5" />
+            </Link>
+          )
         )}
       </div>
     </header>

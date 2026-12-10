@@ -14,6 +14,7 @@ interface AppShellProps {
   selectedSurveyId?: string;
   onSelectSurvey?: (surveyId: string) => void;
   systemAlertsCount?: number;
+  isLocalMode?: boolean;
 }
 
 export function AppShell({
@@ -24,6 +25,7 @@ export function AppShell({
   selectedSurveyId = "all",
   onSelectSurvey,
   systemAlertsCount = 0,
+  isLocalMode = false,
 }: AppShellProps) {
   return (
     <div className="min-h-screen flex bg-bg text-text-primary">
@@ -36,6 +38,7 @@ export function AppShell({
           onSelectSurvey={onSelectSurvey}
           userEmail={userEmail}
           systemAlertsCount={systemAlertsCount}
+          isLocalMode={isLocalMode}
         />
         <main className="flex-1 p-3 sm:p-5 lg:p-6 cad-grid-bg">{children}</main>
       </div>

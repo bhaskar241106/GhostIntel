@@ -95,10 +95,13 @@ function NetworksContent() {
     <div className="space-y-4 max-w-7xl mx-auto">
       <div className="border border-border bg-surface p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
-          <div className="cad-label">SYS.03 // NETWORK INTELLIGENCE</div>
+          <div className="cad-label">WI-FI NETWORKS INVENTORY</div>
           <h1 className="font-display text-xl font-semibold tracking-tight mt-0.5">
-            BSSID TARGET MATRIX ({filtered.length} / {accessPoints.length})
+            Scanned Wi-Fi Networks ({filtered.length} of {accessPoints.length})
           </h1>
+          <p className="text-xs font-mono text-text-secondary mt-0.5">
+            Click any row to view full signal history, security details, and GPS fixes.
+          </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -106,7 +109,7 @@ function NetworksContent() {
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search BSSID, SSID, AuthMode..."
+            placeholder="Search Wi-Fi name, MAC, security..."
             className="h-10 w-56 px-3 bg-bg border border-border text-xs font-mono text-text-primary focus:outline-none focus:border-telemetry"
           />
 
@@ -115,14 +118,14 @@ function NetworksContent() {
             onChange={(e) =>
               setAuthFilter(e.target.value as AuthClassification | "ALL")
             }
-            aria-label="Filter by authentication classification"
+            aria-label="Filter by security level"
             className="h-10 px-3 bg-bg border border-border text-xs font-mono text-text-primary focus:outline-none focus:border-telemetry"
           >
-            <option value="ALL">ALL CLASSIFICATIONS</option>
-            <option value="OPEN">OPEN</option>
-            <option value="ENHANCED_OPEN">ENHANCED_OPEN</option>
-            <option value="PROTECTED">PROTECTED</option>
-            <option value="UNKNOWN">UNKNOWN</option>
+            <option value="ALL">All Security Levels</option>
+            <option value="OPEN">Open (No Password)</option>
+            <option value="ENHANCED_OPEN">Enhanced Open</option>
+            <option value="PROTECTED">Password Protected</option>
+            <option value="UNKNOWN">Unknown Security</option>
           </select>
 
           <button
@@ -134,7 +137,7 @@ function NetworksContent() {
                 : "border-border bg-bg text-text-secondary"
             }`}
           >
-            SSID COLLISIONS
+            Shared Wi-Fi Name
           </button>
 
           <button
@@ -146,7 +149,7 @@ function NetworksContent() {
                 : "border-border bg-bg text-text-secondary"
             }`}
           >
-            DEPRECATED CRYPTO
+            Older Encryption
           </button>
         </div>
       </div>
@@ -158,8 +161,14 @@ function NetworksContent() {
             LOADING BSSID INVENTORY...
           </div>
         ) : filtered.length === 0 ? (
-          <div className="p-8 text-center text-xs font-mono text-text-secondary">
-            No matching BSSIDs in the active dataset.
+          <div className="p-8 text-center text-xs font-mono text-text-secondary space-y-2">
+            <div>No matching Wi-Fi networks found.</div>
+            {accessPoints.length === 0 && (
+              <div>
+                Go to <strong className="text-telemetry">Upload Scan</strong> to
+                import a CSV file or load the sample scan.
+              </div>
+            )}
           </div>
         ) : (
           <table className="w-full text-left border-collapse text-xs font-mono min-w-[820px]">

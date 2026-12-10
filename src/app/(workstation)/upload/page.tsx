@@ -10,13 +10,16 @@ import {
   ChevronDown,
   ChevronUp,
   Database,
+  Sparkles,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { useWorkspace } from "@/components/providers/WorkspaceProvider";
 import {
   ingestGhostEspCsv,
+  ingestGhostEspCsvLocal,
   type IngestReceipt,
 } from "@/lib/pipeline/ingest-service";
+import { getLocalImportFiles } from "@/lib/local/local-store";
 import type { ImportFileRecord, IngestionStage } from "@/types/intel";
 
 const STAGES: IngestionStage[] = [
@@ -39,7 +42,7 @@ interface FileQueueItem {
 }
 
 export default function UploadPage() {
-  const { workspace, surveys, isSupabaseConfigured, refreshWorkspace } =
+  const { workspace, surveys, isSupabaseConfigured, isLocalMode, refreshWorkspace } =
     useWorkspace();
   const [isDragging, setIsDragging] = React.useState(false);
   const [surveyMode, setSurveyMode] = React.useState<"new" | "existing">("new");
@@ -53,6 +56,11 @@ export default function UploadPage() {
   const fileInputRef = React.useRef<HTMLInputElement>(null);
 
   const loadHistory = React.useCallback(async () => {
+    if (isLocalMode) {
+      const localHistory = await getLocalImportFiles();
+      setHistory(localHistory.slice(0, 20));
+      return;
+    }
     if (!workspace) return;
     const supabase = createClient();
     if (!supabase) return;
@@ -63,7 +71,7 @@ export default function UploadPage() {
       .order("created_at", { ascending: false })
       .limit(20);
     setHistory((data as ImportFileRecord[]) ?? []);
-  }, [workspace]);
+  }, [workspace, isLocalMode]);
 
   React.useEffect(() => {
     void loadHistory();
@@ -74,6 +82,56 @@ export default function UploadPage() {
       f.name.toLowerCase().endsWith(".csv")
     );
     if (csvFiles.length === 0) return;
+
+    if (isLocalMode) {
+      const items: FileQueueItem[] = csvFiles.map((file) => ({
+        id: `${file.name}-${file.size}-${Date.now()}`,
+        file,
+        stage: "uploading",
+      }));
+
+      setQueue((prev) => [...items, ...prev]);
+
+      for (const item of items) {
+        try {
+          const receipt = await ingestGhostEspCsvLocal({
+            file: item.file,
+            surveyName:
+              surveyMode === "new" && newSurveyName.trim()
+                ? newSurveyName.trim()
+                : undefined,
+            existingSurveyId:
+              surveyMode === "existing" && existingSurveyId
+                ? existingSurveyId
+                : undefined,
+            onStageChange: (stage) => {
+              setQueue((prev) =>
+                prev.map((q) => (q.id === item.id ? { ...q, stage } : q))
+              );
+            },
+          });
+
+          setQueue((prev) =>
+            prev.map((q) =>
+              q.id === item.id ? { ...q, stage: "completed", receipt } : q
+            )
+          );
+          setExpandedReceiptId(item.id);
+        } catch (err) {
+          const message =
+            err instanceof Error ? err.message : "Ingestion failed";
+          setQueue((prev) =>
+            prev.map((q) =>
+              q.id === item.id ? { ...q, stage: "failed", error: message } : q
+            )
+          );
+        }
+      }
+
+      await refreshWorkspace();
+      await loadHistory();
+      return;
+    }
 
     const supabase = createClient();
     if (!supabase || !workspace) {
@@ -155,25 +213,57 @@ export default function UploadPage() {
     }
   };
 
+  const handleLoadSampleScan = () => {
+    const sampleCsv = [
+      "WigleWifi-1.4,appRelease=1.0,model=GhostESP,release=1.0,device=ESP32,display=none,board=esp32,brand=GhostESP",
+      "MAC,SSID,AuthMode,FirstSeen,Channel,RSSI,CurrentLatitude,CurrentLongitude,AltitudeMeters,AccuracyMeters,Type",
+      "AA:11:22:33:44:01,Campus-Main-WiFi,[WPA2-PSK-CCMP][ESS],2026-12-10 10:01:00,6,-48,16.4952,80.5008,24,6,WIFI",
+      "AA:11:22:33:44:02,Guest-Open-Hotspot,[ESS][OPEN],2026-12-10 10:02:10,1,-56,16.4956,80.5013,24,8,WIFI",
+      "AA:11:22:33:44:03,Library-OWE-Public,[OWE][ESS],2026-12-10 10:03:20,11,-63,16.4948,80.5002,24,10,WIFI",
+      "AA:11:22:33:44:04,Hostel-Block-3,[WPA2-PSK-CCMP][WPA3-SAE][ESS],2026-12-10 10:04:05,36,-51,16.4950,80.5016,25,5,WIFI",
+      "AA:11:22:33:44:05,Cafe-Free-WiFi,[OPEN],2026-12-10 10:05:15,6,-69,16.4961,80.4997,23,12,WIFI",
+      "AA:11:22:33:44:06,Lab-IoT-Legacy,[WPA-PSK-TKIP][ESS],2026-12-10 10:06:00,1,-74,16.4945,80.5011,24,9,WIFI",
+      "AA:11:22:33:44:07,,[WPA2-PSK-CCMP][ESS],2026-12-10 10:06:45,11,-79,16.4958,80.5004,24,11,WIFI",
+      "AA:11:22:33:44:01,Campus-Main-WiFi,[WPA2-PSK-CCMP][ESS],2026-12-10 10:08:00,6,-44,16.4953,80.5009,24,5,WIFI",
+      "AA:11:22:33:44:08,Campus-Main-WiFi,[WPA2-PSK-CCMP][ESS],2026-12-10 10:09:15,11,-60,16.4965,80.5020,24,7,WIFI",
+    ].join("\n");
+    const demoFile = new File([sampleCsv], `demo-campus-scan-${Date.now()}.csv`, {
+      type: "text/csv",
+    });
+    void processFiles([demoFile]);
+  };
+
   return (
     <div className="space-y-6 max-w-6xl mx-auto">
       {/* Header */}
-      <div className="border border-border bg-surface p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="border border-border bg-surface p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
-          <div className="cad-label">SYS.01 // CAPTURE INGESTION</div>
+          <div className="cad-label">CSV SCAN UPLOAD</div>
           <h1 className="font-display text-xl sm:text-2xl font-semibold tracking-tight mt-1">
             {history.length === 0 && queue.length === 0
-              ? "NO ACTIVE TELEMETRY // DROP GHOSTESP CAPTURE CSV"
-              : "GHOSTESP TELEMETRY INGESTION PIPELINE"}
+              ? "Upload a Wi-Fi Scan CSV to Get Started"
+              : "Upload More Wi-Fi Scan Files"}
           </h1>
           <p className="text-xs font-mono text-text-secondary mt-1">
-            Supports GhostESP Companion & WiGLE-preamble CSV exports. SHA-256
-            idempotency enforced per workspace.
+            Works with GhostESP &amp; WiGLE CSV exports. Duplicate files are
+            automatically skipped.
           </p>
         </div>
-        <div className="flex items-center gap-2 text-xs font-mono text-text-secondary border border-border bg-bg px-3 py-2 shrink-0">
-          <Database className="w-3.5 h-3.5 text-telemetry" />
-          <span>SOURCE: SUPABASE POSTGRESQL</span>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={handleLoadSampleScan}
+            className="h-9 px-3 border border-telemetry bg-telemetry/10 text-telemetry text-xs font-mono uppercase inline-flex items-center gap-1.5 hover:bg-telemetry/20"
+          >
+            <Sparkles className="w-3.5 h-3.5" />
+            <span>Load Sample Scan</span>
+          </button>
+          <div className="flex items-center gap-2 text-xs font-mono text-text-secondary border border-border bg-bg px-3 py-2">
+            <Database className="w-3.5 h-3.5 text-telemetry" />
+            <span>
+              SOURCE: {isLocalMode ? "LOCAL INDEXEDDB" : "SUPABASE POSTGRESQL"}
+            </span>
+          </div>
         </div>
       </div>
 

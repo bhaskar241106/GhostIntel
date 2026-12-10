@@ -4,10 +4,16 @@ import * as React from "react";
 import { ShieldAlert, Plus } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { useWorkspace } from "@/components/providers/WorkspaceProvider";
+import {
+  generateLocalId,
+  getLocalLabTests,
+  LOCAL_WORKSPACE_ID,
+  putManyLocal,
+} from "@/lib/local/local-store";
 import type { LabTestRecord } from "@/types/intel";
 
 export default function ResilienceLabPage() {
-  const { workspace, isSupabaseConfigured } = useWorkspace();
+  const { workspace, isSupabaseConfigured, isLocalMode } = useWorkspace();
   const [records, setRecords] = React.useState<LabTestRecord[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [submitting, setSubmitting] = React.useState(false);
@@ -27,6 +33,13 @@ export default function ResilienceLabPage() {
   const [operatorNotes, setOperatorNotes] = React.useState("");
 
   const loadLabTests = React.useCallback(async () => {
+    if (isLocalMode) {
+      setLoading(true);
+      const localRows = await getLocalLabTests();
+      setRecords(localRows);
+      setLoading(false);
+      return;
+    }
     if (!workspace || !isSupabaseConfigured) {
       setLoading(false);
       return;
@@ -45,7 +58,7 @@ export default function ResilienceLabPage() {
     if (fetchErr) setError(fetchErr.message);
     else setRecords((data as LabTestRecord[]) ?? []);
     setLoading(false);
-  }, [workspace, isSupabaseConfigured]);
+  }, [workspace, isSupabaseConfigured, isLocalMode]);
 
   React.useEffect(() => {
     void loadLabTests();
@@ -54,6 +67,46 @@ export default function ResilienceLabPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+
+    if (isLocalMode) {
+      setSubmitting(true);
+      try {
+        const nowIso = new Date().toISOString();
+        const record: LabTestRecord = {
+          id: generateLocalId(),
+          workspace_id: LOCAL_WORKSPACE_ID,
+          target_bssid: targetBssid.trim().toUpperCase(),
+          target_ssid: targetSsid.trim() || null,
+          auth_configuration: authConfig.trim(),
+          pmf_policy: pmfPolicy,
+          pmf_evidence: pmfEvidence.trim(),
+          client_device: clientDevice.trim(),
+          baseline_connectivity: baselineConn.trim(),
+          observed_outcome: observedOutcome.trim(),
+          reconnect_latency_ms: reconnectLatency
+            ? Number.parseInt(reconnectLatency, 10)
+            : null,
+          operator_notes: operatorNotes.trim() || null,
+          tested_at: nowIso,
+          created_at: nowIso,
+        };
+        await putManyLocal("lab_tests", [record]);
+        setTargetBssid("");
+        setTargetSsid("");
+        setPmfEvidence("");
+        setClientDevice("");
+        setObservedOutcome("");
+        setReconnectLatency("");
+        setOperatorNotes("");
+        await loadLabTests();
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Failed to save lab record.");
+      } finally {
+        setSubmitting(false);
+      }
+      return;
+    }
+
     const supabase = createClient();
     if (!supabase || !workspace) {
       setError("Active authenticated workspace required to save lab records.");

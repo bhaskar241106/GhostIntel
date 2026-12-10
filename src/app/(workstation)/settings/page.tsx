@@ -5,7 +5,8 @@ import { useWorkspace } from "@/components/providers/WorkspaceProvider";
 import { ThemeToggle } from "@/components/shell/ThemeToggle";
 
 export default function SettingsPage() {
-  const { workspace, userEmail, isSupabaseConfigured } = useWorkspace();
+  const { workspace, userEmail, isSupabaseConfigured, isLocalMode } =
+    useWorkspace();
 
   return (
     <div className="space-y-5 max-w-4xl mx-auto">
@@ -33,10 +34,12 @@ export default function SettingsPage() {
           <span className="text-text-secondary">CANONICAL PERSISTENCE</span>
           <span
             className={
-              isSupabaseConfigured ? "text-protected" : "text-unknown"
+              isLocalMode || isSupabaseConfigured ? "text-protected" : "text-unknown"
             }
           >
-            {isSupabaseConfigured
+            {isLocalMode
+              ? "LOCAL INDEXEDDB (AUTH DISABLED)"
+              : isSupabaseConfigured
               ? "SUPABASE POSTGRESQL + RLS ACTIVE"
               : "SUPABASE ENV VARS MISSING"}
           </span>

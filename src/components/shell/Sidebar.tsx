@@ -17,7 +17,7 @@ export function Sidebar({ workspaceName, userEmail }: SidebarProps) {
     <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:shrink-0 border-r border-border bg-surface min-h-screen select-none">
       {/* Brand Header */}
       <div className="h-14 px-4 border-b border-border flex items-center justify-between">
-        <Link href="/dashboard" className="flex items-center gap-2.5 group">
+        <Link href="/" className="flex items-center gap-2.5 group" title="Return to Home Page">
           {/* Precision CAD Ghost Mark */}
           <svg
             width="22"

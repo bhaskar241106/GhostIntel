@@ -8,8 +8,14 @@ import {
 } from "@/components/providers/WorkspaceProvider";
 
 function ShellInner({ children }: { children: React.ReactNode }) {
-  const { workspace, surveys, selectedSurveyId, setSelectedSurveyId, userEmail } =
-    useWorkspace();
+  const {
+    workspace,
+    surveys,
+    selectedSurveyId,
+    setSelectedSurveyId,
+    userEmail,
+    isLocalMode,
+  } = useWorkspace();
 
   return (
     <AppShell
@@ -18,6 +24,7 @@ function ShellInner({ children }: { children: React.ReactNode }) {
       surveys={surveys}
       selectedSurveyId={selectedSurveyId}
       onSelectSurvey={setSelectedSurveyId}
+      isLocalMode={isLocalMode}
     >
       {children}
     </AppShell>

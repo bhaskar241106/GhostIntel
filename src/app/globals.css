@@ -97,3 +97,22 @@ body {
 ::-webkit-scrollbar-thumb:hover {
   background: var(--text-muted);
 }
+
+/* Leaflet theme integration */
+.leaflet-container {
+  background: var(--bg-main) !important;
+  font-family: var(--font-jetbrains-mono), monospace;
+}
+
+.leaflet-dark-tiles .leaflet-tile-pane {
+  filter: invert(100%) hue-rotate(180deg) brightness(92%) contrast(92%) saturate(85%);
+}
+
+.leaflet-dark-tiles .leaflet-control-attribution {
+  background: rgba(19, 21, 23, 0.85) !important;
+  color: var(--text-secondary) !important;
+}
+
+.leaflet-dark-tiles .leaflet-control-attribution a {
+  color: var(--text-primary) !important;
+}
