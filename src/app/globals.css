@@ -69,6 +69,93 @@ body {
   color: var(--text-secondary);
 }
 
+/* Tactile hardware printer & CAD instrumentation utilities */
+@keyframes printerHeadSweep {
+  0% {
+    transform: translateX(0%);
+  }
+  50% {
+    transform: translateX(calc(100% - 56px));
+  }
+  100% {
+    transform: translateX(0%);
+  }
+}
+
+@keyframes rollerSpin {
+  0% {
+    background-position: 0 0;
+  }
+  100% {
+    background-position: 0 12px;
+  }
+}
+
+@keyframes stampSlam {
+  0% {
+    opacity: 0;
+    transform: scale(1.85) rotate(-12deg);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(0.95) rotate(-3.5deg);
+  }
+  100% {
+    opacity: 0.92;
+    transform: scale(1) rotate(-4deg);
+  }
+}
+
+.printer-head-sweep {
+  animation: printerHeadSweep 0.65s ease-in-out infinite;
+}
+
+.printer-roller-active {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    rgba(255, 255, 255, 0.2) 0px,
+    rgba(255, 255, 255, 0.2) 2px,
+    transparent 2px,
+    transparent 6px
+  );
+  animation: rollerSpin 0.22s linear infinite;
+}
+
+.printer-stamp-slam {
+  animation: stampSlam 0.38s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.fanfold-perforations {
+  background-image: radial-gradient(circle, rgba(15, 23, 42, 0.38) 3.5px, transparent 4px);
+  background-size: 20px 20px;
+  background-position: center;
+}
+
+.fanfold-greenbar {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    rgba(43, 91, 68, 0.055) 0px,
+    rgba(43, 91, 68, 0.055) 26px,
+    transparent 26px,
+    transparent 52px
+  );
+}
+
+.blueprint-grid {
+  background-color: #0b2642;
+  background-image:
+    linear-gradient(to right, rgba(125, 211, 252, 0.11) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(125, 211, 252, 0.11) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+.paper-tear-edge {
+  mask-image: linear-gradient(135deg, transparent 5px, #000 5.5px),
+    linear-gradient(225deg, transparent 5px, #000 5.5px);
+  mask-size: 10px 100%;
+  mask-repeat: repeat-x;
+}
+
 @media print {
   :root,
   .dark {
@@ -87,7 +174,8 @@ body {
   }
   aside,
   header,
-  nav {
+  nav,
+  .no-print {
     display: none !important;
   }
   main {

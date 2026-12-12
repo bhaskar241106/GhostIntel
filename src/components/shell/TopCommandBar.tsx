@@ -124,7 +124,11 @@ export function TopCommandBar({
         {/* System Events Indicator */}
         <Link
           href="/networks"
-          className="h-9 min-w-[40px] border border-border bg-surface hover:bg-surface-muted px-2 flex items-center justify-center relative shrink-0"
+          className={`h-9 min-w-[40px] border px-2.5 flex items-center justify-center gap-1.5 relative shrink-0 transition-colors ${
+            systemAlertsCount > 0
+              ? "border-exposure/40 bg-exposure/10 text-exposure hover:bg-exposure/15"
+              : "border-border bg-surface hover:bg-surface-muted text-text-secondary"
+          }`}
           title={
             systemAlertsCount > 0
               ? `${systemAlertsCount} open or outdated-security networks flagged`
@@ -132,9 +136,11 @@ export function TopCommandBar({
           }
           aria-label="Network alerts"
         >
-          <Bell className="w-3.5 h-3.5 text-text-secondary" />
+          <Bell className="w-3.5 h-3.5 shrink-0" />
           {systemAlertsCount > 0 && (
-            <span className="absolute top-1.5 right-1.5 w-1.5 h-1.5 bg-exposure" />
+            <span className="font-mono text-[10px] font-semibold tabular-nums leading-none">
+              {systemAlertsCount}
+            </span>
           )}
         </Link>
 

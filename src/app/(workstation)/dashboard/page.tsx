@@ -186,7 +186,7 @@ export default function DashboardPage() {
     <div className="space-y-5 max-w-7xl mx-auto">
       {/* A. Workspace Overview & Band/Risk Summary */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <div className="lg:col-span-7 border border-border bg-surface p-5 sm:p-6 flex flex-col justify-between gap-4">
+        <div className="lg:col-span-7 border border-border border-l-2 border-l-telemetry bg-surface p-5 sm:p-6 flex flex-col justify-between gap-4 shadow-sm">
           <div>
             <div className="flex items-center justify-between gap-2">
               <div className="cad-label text-telemetry">WI-FI WORKSPACE OVERVIEW</div>
@@ -296,7 +296,7 @@ export default function DashboardPage() {
         />
         <MetricTile
           label="ROUTERS (MAC)"
-          unit="unique access points"
+          unit="unique BSSIDs"
           value={metrics.uniqueBssids}
           highlight
         />

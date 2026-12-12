@@ -1,18 +1,9 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
-import {
-  CheckCircle2,
-  Download,
-  FileCode2,
-  FileText,
-  Printer,
-  RefreshCw,
-  Upload,
-} from "lucide-react";
 import { useWorkspace } from "@/components/providers/WorkspaceProvider";
 import { useTelemetryData } from "@/lib/queries/useTelemetryData";
+import { PrinterReportStage } from "@/components/reports/PrinterReportStage";
 import type { AuthClassification } from "@/types/intel";
 
 const SECURITY_LABELS: Record<AuthClassification, string> = {
@@ -364,312 +355,21 @@ export default function ReportsPage() {
   };
 
   return (
-    <div className="space-y-6 max-w-5xl mx-auto">
-      {/* Header & Controls */}
-      <div className="border border-border bg-surface p-5 space-y-4 print:border-none">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <div className="cad-label text-telemetry">WI-FI SECURITY &amp; COVERAGE REPORTS</div>
-            <h1 className="font-display text-xl sm:text-2xl font-semibold tracking-tight mt-0.5">
-              Generate &amp; Export Scan Reports
-            </h1>
-            <p className="text-xs font-mono text-text-secondary mt-1">
-              Creates a clear, shareable summary from your uploaded Wi-Fi scan
-              data.
-            </p>
-          </div>
-
-          <button
-            type="button"
-            onClick={handleGenerateReport}
-            className="h-10 px-4 bg-telemetry text-white text-xs font-mono uppercase tracking-wider inline-flex items-center gap-2 hover:opacity-90 active:translate-y-[0.5px] transition-all shrink-0 print:hidden"
-          >
-            <RefreshCw className="w-3.5 h-3.5" />
-            <span>Generate Report</span>
-          </button>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end print:hidden">
-          <div className="md:col-span-5">
-            <label htmlFor="reportTitle" className="cad-label block mb-1">
-              REPORT TITLE
-            </label>
-            <input
-              id="reportTitle"
-              type="text"
-              value={reportTitle}
-              onChange={(e) => setReportTitle(e.target.value)}
-              className="w-full h-9 px-3 bg-bg border border-border text-xs font-mono text-text-primary focus:outline-none focus:border-telemetry"
-            />
-          </div>
-
-          <div className="md:col-span-7 flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={downloadHtml}
-              disabled={accessPoints.length === 0}
-              className="h-9 px-3 border border-border bg-bg text-xs font-mono uppercase inline-flex items-center gap-1.5 hover:bg-surface-muted disabled:opacity-40"
-            >
-              <FileCode2 className="w-3.5 h-3.5 text-telemetry" />
-              HTML
-            </button>
-            <button
-              type="button"
-              onClick={downloadMarkdown}
-              disabled={accessPoints.length === 0}
-              className="h-9 px-3 border border-border bg-bg text-xs font-mono uppercase inline-flex items-center gap-1.5 hover:bg-surface-muted disabled:opacity-40"
-            >
-              <FileText className="w-3.5 h-3.5 text-telemetry" />
-              Markdown
-            </button>
-            <button
-              type="button"
-              onClick={downloadCsv}
-              disabled={accessPoints.length === 0}
-              className="h-9 px-3 border border-border bg-bg text-xs font-mono uppercase inline-flex items-center gap-1.5 hover:bg-surface-muted disabled:opacity-40"
-            >
-              <Download className="w-3.5 h-3.5 text-telemetry" />
-              CSV
-            </button>
-            <button
-              type="button"
-              onClick={downloadJson}
-              disabled={accessPoints.length === 0}
-              className="h-9 px-3 border border-border bg-bg text-xs font-mono uppercase inline-flex items-center gap-1.5 hover:bg-surface-muted disabled:opacity-40"
-            >
-              <Download className="w-3.5 h-3.5 text-telemetry" />
-              JSON
-            </button>
-            <button
-              type="button"
-              onClick={() => window.print()}
-              disabled={accessPoints.length === 0}
-              className="h-9 px-3 border border-border bg-bg text-xs font-mono uppercase inline-flex items-center gap-1.5 hover:bg-surface-muted disabled:opacity-40"
-            >
-              <Printer className="w-3.5 h-3.5 text-telemetry" />
-              Print / PDF
-            </button>
-          </div>
-        </div>
-
-        {statusNotice && (
-          <div className="border border-protected bg-protected/10 px-3 py-2 text-xs font-mono text-protected flex items-center gap-2 print:hidden">
-            <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-            <span>{statusNotice}</span>
-          </div>
-        )}
-      </div>
-
-      {/* Empty State */}
-      {!isLoading && accessPoints.length === 0 && (
-        <div className="border border-border bg-surface p-8 text-center space-y-3">
-          <div className="cad-label">NO SCAN DATA TO REPORT YET</div>
-          <p className="text-xs font-mono text-text-secondary max-w-md mx-auto">
-            Upload a Wi-Fi scan CSV (or load the built-in demo scan) to generate
-            network security findings and downloadable reports.
-          </p>
-          <Link
-            href="/upload"
-            className="h-9 px-4 bg-telemetry text-white text-xs font-mono uppercase inline-flex items-center gap-2 hover:opacity-90"
-          >
-            <Upload className="w-3.5 h-3.5" />
-            <span>Go to Upload Page</span>
-          </Link>
-        </div>
-      )}
-
-      {/* Report Preview Document */}
-      <div className="border border-border bg-surface p-6 space-y-6 text-xs font-mono">
-        <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-border pb-3">
-          <div>
-            <h2 className="font-display text-lg font-semibold text-text-primary">
-              {reportSummary.title}
-            </h2>
-            <div className="text-[11px] text-text-secondary mt-0.5">
-              {reportSummary.generatedAt
-                ? `Generated ${new Date(reportSummary.generatedAt).toLocaleString()}`
-                : "Preparing report..."}
-            </div>
-          </div>
-          <span className="text-[11px] text-text-muted">
-            {reportSummary.importFilesCount} file
-            {reportSummary.importFilesCount === 1 ? "" : "s"} included
-          </span>
-        </div>
-
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <ReportStat label="WORKSPACE" value={reportSummary.workspaceName} />
-          <ReportStat label="SURVEY SCOPE" value={reportSummary.surveyScope} />
-          <ReportStat
-            label="TOTAL SCANS"
-            value={String(reportSummary.observationCount)}
-          />
-          <ReportStat
-            label="WI-FI NETWORKS"
-            value={String(reportSummary.uniqueBssids)}
-          />
-        </div>
-
-        <div className="border-t border-border pt-4 grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <div className="cad-label mb-2">SECURITY BREAKDOWN</div>
-            <ul className="space-y-1.5 text-text-secondary">
-              <li className="flex justify-between">
-                <span>Password Protected (WPA2/WPA3):</span>
-                <strong className="text-protected">
-                  {reportSummary.authDistribution.PROTECTED}
-                </strong>
-              </li>
-              <li className="flex justify-between">
-                <span>Enhanced Open (OWE):</span>
-                <strong className="text-unknown">
-                  {reportSummary.authDistribution.ENHANCED_OPEN}
-                </strong>
-              </li>
-              <li className="flex justify-between">
-                <span>Open (No Password):</span>
-                <strong className="text-exposure">
-                  {reportSummary.authDistribution.OPEN}
-                </strong>
-              </li>
-              <li className="flex justify-between">
-                <span>Unknown Security:</span>
-                <strong className="text-text-primary">
-                  {reportSummary.authDistribution.UNKNOWN}
-                </strong>
-              </li>
-            </ul>
-          </div>
-          <div>
-            <div className="cad-label mb-2">GPS &amp; TIME COVERAGE</div>
-            <ul className="space-y-1.5 text-text-secondary">
-              <li className="flex justify-between">
-                <span>Scans with GPS coordinates:</span>
-                <strong className="text-text-primary">
-                  {reportSummary.gpsCoverage.validGpsObservations}
-                </strong>
-              </li>
-              <li className="flex justify-between">
-                <span>Scans missing GPS:</span>
-                <strong className="text-text-primary">
-                  {reportSummary.gpsCoverage.missingGpsObservations}
-                </strong>
-              </li>
-              <li className="flex justify-between">
-                <span>Average GPS accuracy:</span>
-                <strong className="text-text-primary">
-                  {reportSummary.gpsCoverage.meanAccuracyMeters
-                    ? `±${reportSummary.gpsCoverage.meanAccuracyMeters}m`
-                    : "Unavailable"}
-                </strong>
-              </li>
-              <li className="flex flex-col sm:flex-row sm:justify-between gap-1 sm:gap-3">
-                <span className="whitespace-nowrap shrink-0">Scan window:</span>
-                <strong className="text-text-primary sm:text-right">
-                  {reportSummary.timeRange.earliest
-                    ? `${new Date(
-                        reportSummary.timeRange.earliest
-                      ).toLocaleString()} → ${new Date(
-                        reportSummary.timeRange.latest!
-                      ).toLocaleString()}`
-                    : "No timestamps"}
-                </strong>
-              </li>
-            </ul>
-          </div>
-        </div>
-
-        {/* Key Findings */}
-        {reportSummary.findings.length > 0 && (
-          <div className="border-t border-border pt-4 space-y-2">
-            <div className="cad-label">PLAIN-ENGLISH SUMMARY &amp; FINDINGS</div>
-            <div className="space-y-2">
-              {reportSummary.findings.map((f, idx) => (
-                <div
-                  key={idx}
-                  className={`border p-2.5 ${
-                    f.severity === "alert"
-                      ? "border-exposure bg-exposure/10 text-exposure"
-                      : f.severity === "warn"
-                      ? "border-unknown bg-unknown/10 text-unknown"
-                      : "border-protected bg-protected/10 text-protected"
-                  }`}
-                >
-                  {f.text}
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* Scanned Networks Preview Table */}
-        {sortedAps.length > 0 && (
-          <div className="border-t border-border pt-4 space-y-2">
-            <div className="cad-label">
-              SCANNED WI-FI NETWORKS ({sortedAps.length})
-            </div>
-            <div className="overflow-x-auto border border-border">
-              <table className="w-full text-left border-collapse text-xs font-mono">
-                <thead>
-                  <tr className="border-b border-border bg-bg text-text-secondary">
-                    <th className="py-2 px-3 font-medium">WI-FI NAME (SSID)</th>
-                    <th className="py-2 px-3 font-medium">MAC (BSSID)</th>
-                    <th className="py-2 px-3 font-medium">SECURITY</th>
-                    <th className="py-2 px-3 font-medium text-right">
-                      PEAK SIGNAL
-                    </th>
-                    <th className="py-2 px-3 font-medium text-right">SCANS</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {sortedAps.slice(0, 100).map((ap) => (
-                    <tr
-                      key={ap.id}
-                      className="border-b border-border-subtle last:border-b-0"
-                    >
-                      <td className="py-2 px-3 text-text-primary">
-                        {ap.is_hidden_ssid
-                          ? "<Hidden>"
-                          : ap.primary_ssid ?? "—"}
-                      </td>
-                      <td className="py-2 px-3 text-text-secondary tabular-nums">
-                        {ap.bssid}
-                      </td>
-                      <td className="py-2 px-3">
-                        {SECURITY_LABELS[ap.auth_classification]}
-                      </td>
-                      <td className="py-2 px-3 text-right tabular-nums">
-                        {ap.peak_rssi !== null ? `${ap.peak_rssi} dBm` : "—"}
-                      </td>
-                      <td className="py-2 px-3 text-right tabular-nums">
-                        {ap.observation_count}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        )}
-
-        <div className="border-t border-border pt-4 space-y-2 text-text-secondary leading-relaxed">
-          <div className="cad-label">HOW TO READ THIS REPORT</div>
-          <p>
-            <strong className="text-text-primary">What this report shows:</strong>{" "}
-            Nearby Wi-Fi network names, router MAC addresses, advertised
-            security modes, signal strength at the scanner&apos;s location, and
-            channel usage recorded during your scan.
-          </p>
-          <p>
-            <strong className="text-text-primary">Important note:</strong>{" "}
-            GPS coordinates reflect where the scanner stood when detecting a
-            signal, not the exact physical location inside a building. Networks
-            labeled <code>Unknown Security</code> only advertised basic beacon
-            info without full encryption details.
-          </p>
-        </div>
-      </div>
-    </div>
+    <PrinterReportStage
+      reportSummary={reportSummary}
+      sortedAps={sortedAps}
+      reportTitle={reportTitle}
+      onChangeTitle={setReportTitle}
+      isLoading={isLoading}
+      statusNotice={statusNotice}
+      securityLabels={SECURITY_LABELS}
+      onRefreshGenerate={handleGenerateReport}
+      onDownloadHtml={downloadHtml}
+      onDownloadMarkdown={downloadMarkdown}
+      onDownloadCsv={downloadCsv}
+      onDownloadJson={downloadJson}
+      onPrintPdf={() => window.print()}
+    />
   );
 }
 
@@ -683,15 +383,4 @@ function triggerDownload(blob: Blob, filename: string) {
   a.click();
   document.body.removeChild(a);
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
-function ReportStat({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="border border-border bg-bg p-3">
-      <div className="cad-label">{label}</div>
-      <div className="text-text-primary mt-1 truncate font-semibold" title={value}>
-        {value}
-      </div>
-    </div>
-  );
 }
