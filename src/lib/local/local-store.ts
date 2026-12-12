@@ -1,3 +1,4 @@
+import { sanitizeDisplaySsid } from "@/lib/pipeline/normalize";
 import type {
   AccessPointRecord,
   ImportFileRecord,
@@ -101,6 +102,49 @@ export async function putManyLocal<T>(
   });
 }
 
+export async function clearStoreLocal(storeName: LocalStoreName): Promise<void> {
+  const db = await openLocalDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(storeName, "readwrite");
+    tx.objectStore(storeName).clear();
+    tx.oncomplete = () => {
+      db.close();
+      resolve();
+    };
+    tx.onerror = () => {
+      db.close();
+      reject(tx.error ?? new Error(`Failed to clear ${storeName}.`));
+    };
+  });
+}
+
+export async function replaceAllLocal<T>(
+  storeName: LocalStoreName,
+  items: T[]
+): Promise<void> {
+  const db = await openLocalDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(storeName, "readwrite");
+    const store = tx.objectStore(storeName);
+    store.clear();
+    for (const item of items) {
+      store.put(item);
+    }
+    tx.oncomplete = () => {
+      db.close();
+      resolve();
+    };
+    tx.onerror = () => {
+      db.close();
+      reject(tx.error ?? new Error(`Failed to replace ${storeName}.`));
+    };
+  });
+}
+
+export async function clearLocalWorkspace(): Promise<void> {
+  await Promise.all(STORE_NAMES.map((name) => clearStoreLocal(name)));
+}
+
 export async function getLocalSurveys(): Promise<Survey[]> {
   const rows = await getAllLocal<Survey>("surveys");
   return rows.sort((a, b) => b.created_at.localeCompare(a.created_at));
@@ -131,9 +175,14 @@ export async function getLocalTelemetry(selectedSurveyId: string): Promise<{
     selectedSurveyId === "all"
       ? allObs
       : allObs.filter((o) => o.survey_id === selectedSurveyId)
-  ).sort((a, b) =>
-    (b.observed_at ?? b.created_at).localeCompare(a.observed_at ?? a.created_at)
-  );
+  )
+    .map((o) => ({
+      ...o,
+      ssid: o.ssid ? sanitizeDisplaySsid(o.ssid) : null,
+    }))
+    .sort((a, b) =>
+      (b.observed_at ?? b.created_at).localeCompare(a.observed_at ?? a.created_at)
+    );
 
   const importFiles = (
     selectedSurveyId === "all"
@@ -146,9 +195,15 @@ export async function getLocalTelemetry(selectedSurveyId: string): Promise<{
     const surveyBssids = new Set(observations.map((o) => o.bssid));
     accessPoints = allAps.filter((ap) => surveyBssids.has(ap.bssid));
   }
-  accessPoints = [...accessPoints].sort((a, b) =>
-    (b.last_seen ?? "").localeCompare(a.last_seen ?? "")
-  );
+  accessPoints = accessPoints
+    .map((ap) => ({
+      ...ap,
+      primary_ssid: ap.primary_ssid ? sanitizeDisplaySsid(ap.primary_ssid) : null,
+      observed_ssids: (ap.observed_ssids ?? []).map((s) => sanitizeDisplaySsid(s)),
+    }))
+    .sort((a, b) =>
+      (b.last_seen ?? "").localeCompare(a.last_seen ?? "")
+    );
 
   return { accessPoints, observations, importFiles };
 }

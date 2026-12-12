@@ -6,14 +6,16 @@ import type {
   ObservationRecord,
   Survey,
 } from "@/types/intel";
-import { parseGhostEspCsv, type ParseCsvResult } from "./csv-parser";
+import { parseGhostEspCsv, type ParseCsvResult, type ParsedObservation } from "./csv-parser";
 import { sha256Hex } from "./hash";
 import { aggregateByBssid, type AggregatedAccessPoint } from "./aggregate";
+import { sanitizeDisplaySsid } from "./normalize";
 import {
   generateLocalId,
   getAllLocal,
   LOCAL_WORKSPACE_ID,
   putManyLocal,
+  replaceAllLocal,
 } from "@/lib/local/local-store";
 
 export interface IngestReceipt {
@@ -270,12 +272,12 @@ export async function ingestGhostEspCsvLocal({
   let resolvedSurveyName =
     surveyName?.trim() || file.name.replace(/\.csv$/i, "");
 
-  if (!surveyId) {
-    const timestamps = parsed.validObservations
-      .map((o) => o.observedAt)
-      .filter((t): t is string => Boolean(t))
-      .sort();
+  const timestamps = parsed.validObservations
+    .map((o) => o.observedAt)
+    .filter((t): t is string => Boolean(t))
+    .sort();
 
+  if (!surveyId) {
     surveyId = generateLocalId();
     const newSurvey: Survey = {
       id: surveyId,
@@ -290,7 +292,25 @@ export async function ingestGhostEspCsvLocal({
     await putManyLocal("surveys", [newSurvey]);
   } else {
     const found = existingSurveys.find((s) => s.id === surveyId);
-    if (found?.name) resolvedSurveyName = found.name;
+    if (found) {
+      resolvedSurveyName = found.name;
+      const mergedStart =
+        found.started_at && timestamps[0]
+          ? found.started_at < timestamps[0]
+            ? found.started_at
+            : timestamps[0]
+          : found.started_at ?? timestamps[0] ?? null;
+      const latestTs = timestamps[timestamps.length - 1] ?? null;
+      const mergedEnd =
+        found.ended_at && latestTs
+          ? found.ended_at > latestTs
+            ? found.ended_at
+            : latestTs
+          : found.ended_at ?? latestTs;
+      await putManyLocal("surveys", [
+        { ...found, started_at: mergedStart, ended_at: mergedEnd },
+      ]);
+    }
   }
 
   const scanBatchId = generateLocalId();
@@ -303,20 +323,13 @@ export async function ingestGhostEspCsvLocal({
   const existingMap = new Map(existingAps.map((ap) => [ap.bssid, ap]));
 
   let newBssidsCount = 0;
-  const apRecordsToPut: AccessPointRecord[] = [];
   const apIdByBssid = new Map<string, string>();
 
   for (const ap of aggregatedAps) {
     const prev = existingMap.get(ap.bssid);
-    const { record, isNew } = mergeAggregatedAp(prev, ap, LOCAL_WORKSPACE_ID);
-    if (isNew) newBssidsCount++;
-    const apId = prev?.id ?? generateLocalId();
-    apIdByBssid.set(ap.bssid, apId);
-    const { updated_at: _u, ...rest } = record;
-    apRecordsToPut.push({ ...rest, id: apId });
+    if (!prev) newBssidsCount++;
+    apIdByBssid.set(ap.bssid, prev?.id ?? generateLocalId());
   }
-
-  await putManyLocal("access_points", apRecordsToPut);
 
   const existingObs = await getAllLocal<ObservationRecord>("observations");
   const existingFingerprints = new Set(
@@ -345,6 +358,9 @@ export async function ingestGhostEspCsvLocal({
   }
 
   await putManyLocal("observations", obsToPut);
+
+  // Recompute workspace-wide access_points so counts, RSSI stats, and cross-file SSID collisions stay exact
+  await rebuildLocalAccessPoints([...existingObs, ...obsToPut], existingMap);
 
   const importRecord: ImportFileRecord = {
     id: importFileId,
@@ -657,4 +673,105 @@ export async function ingestGhostEspCsv({
       .eq("id", importRecord.id);
     throw err;
   }
+}
+
+async function rebuildLocalAccessPoints(
+  allObservations: ObservationRecord[],
+  existingMap?: Map<string, AccessPointRecord>
+): Promise<void> {
+  if (allObservations.length === 0) {
+    await replaceAllLocal<AccessPointRecord>("access_points", []);
+    return;
+  }
+
+  const prevMap =
+    existingMap ??
+    new Map(
+      (await getAllLocal<AccessPointRecord>("access_points")).map((ap) => [
+        ap.bssid,
+        ap,
+      ])
+    );
+
+  const syntheticParsed: ParsedObservation[] = allObservations.map((o, i) => ({
+    rowNumber: i + 1,
+    bssid: o.bssid,
+    ssid: o.ssid ? sanitizeDisplaySsid(o.ssid) : null,
+    isHiddenSsid: o.is_hidden_ssid,
+    rawAuthMode: o.raw_auth_mode,
+    authClassification: o.auth_classification,
+    classificationReason: o.classification_reason,
+    deprecatedCrypto: o.deprecated_crypto,
+    deprecatedCryptoDetails: o.deprecated_crypto
+      ? "Deprecated cryptography observed"
+      : null,
+    observedAt: o.observed_at,
+    rawFirstSeen: o.raw_first_seen,
+    channel: o.channel,
+    frequencyMhz: o.frequency_mhz,
+    rssi: o.rssi,
+    latitude: o.latitude,
+    longitude: o.longitude,
+    altitudeMeters: o.altitude_meters,
+    accuracyMeters: o.accuracy_meters,
+    hasValidGps: o.has_valid_gps,
+    rcois: o.rcois,
+    mfgrId: o.mfgr_id,
+    radioType: o.radio_type,
+    rawRecord: {},
+    observationFingerprint: o.observation_fingerprint,
+  }));
+
+  const aggregated = aggregateByBssid(syntheticParsed);
+  const rebuilt: AccessPointRecord[] = aggregated.map((ap) => {
+    const prev = prevMap.get(ap.bssid);
+    return {
+      id: prev?.id ?? generateLocalId(),
+      workspace_id: LOCAL_WORKSPACE_ID,
+      bssid: ap.bssid,
+      primary_ssid: ap.primarySsid,
+      is_hidden_ssid: ap.isHiddenSsid,
+      observed_ssids: ap.observedSsids,
+      auth_classification: ap.authClassification,
+      classification_reason: ap.classificationReason,
+      raw_auth_modes: ap.rawAuthModes,
+      deprecated_crypto: ap.deprecatedCrypto,
+      deprecated_crypto_details:
+        prev?.deprecated_crypto_details ?? ap.deprecatedCryptoDetails,
+      auth_changed: ap.authChanged,
+      ssid_collision: ap.ssidCollision,
+      observation_count: ap.observationCount,
+      peak_rssi: ap.peakRssi,
+      weakest_rssi: ap.weakestRssi,
+      avg_rssi: ap.avgRssi,
+      channels_observed: ap.channelsObserved,
+      best_accuracy_meters: ap.bestAccuracyMeters,
+      first_seen: ap.firstSeen,
+      last_seen: ap.lastSeen,
+    };
+  });
+
+  await replaceAllLocal("access_points", rebuilt);
+}
+
+export async function deleteSurveyLocal(surveyId: string): Promise<void> {
+  const [surveys, imports, observations] = await Promise.all([
+    getAllLocal<Survey>("surveys"),
+    getAllLocal<ImportFileRecord>("import_files"),
+    getAllLocal<ObservationRecord>("observations"),
+  ]);
+
+  const remainingSurveys = surveys.filter((s) => s.id !== surveyId);
+  const remainingImports = imports.filter((f) => f.survey_id !== surveyId);
+  const remainingObservations = observations.filter(
+    (o) => o.survey_id !== surveyId
+  );
+
+  await Promise.all([
+    replaceAllLocal("surveys", remainingSurveys),
+    replaceAllLocal("import_files", remainingImports),
+    replaceAllLocal("observations", remainingObservations),
+  ]);
+
+  await rebuildLocalAccessPoints(remainingObservations);
 }

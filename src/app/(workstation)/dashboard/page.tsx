@@ -14,11 +14,9 @@ import {
   CartesianGrid,
   Cell,
 } from "recharts";
-import { ArrowUpRight, AlertTriangle, Compass, Upload } from "lucide-react";
+import { ArrowUpRight, AlertTriangle, Compass, Radio, Upload } from "lucide-react";
 import { useWorkspace } from "@/components/providers/WorkspaceProvider";
 import { useTelemetryData } from "@/lib/queries/useTelemetryData";
-import { GhostCompanion } from "@/components/ghost/GhostCompanion";
-import type { GhostState } from "@/types/intel";
 
 export default function DashboardPage() {
   const { surveys, isSupabaseConfigured, isLocalMode } = useWorkspace();
@@ -50,6 +48,14 @@ export default function DashboardPage() {
       (o) => !o.has_valid_gps || o.accuracy_meters === null || o.accuracy_meters <= 0
     );
 
+    let band24 = 0;
+    let band56 = 0;
+    for (const ap of accessPoints) {
+      const chs = ap.channels_observed ?? [];
+      if (chs.some((c) => c >= 1 && c <= 14)) band24++;
+      if (chs.some((c) => c > 14)) band56++;
+    }
+
     return {
       totalObservations: observations.length,
       uniqueBssids: accessPoints.length,
@@ -61,8 +67,18 @@ export default function DashboardPage() {
       unknownAps,
       validGpsCount: validGpsObs.length,
       missingAccuracyCount: missingAccuracyObs.length,
+      band24,
+      band56,
     };
   }, [accessPoints, observations, surveys]);
+
+  const flaggedAps = React.useMemo(
+    () =>
+      accessPoints
+        .filter((ap) => ap.auth_classification === "OPEN" || ap.deprecated_crypto)
+        .slice(0, 4),
+    [accessPoints]
+  );
 
   const authChartData = React.useMemo(
     () => [
@@ -115,44 +131,49 @@ export default function DashboardPage() {
 
     const collisions = accessPoints.filter((ap) => ap.ssid_collision);
     if (collisions.length > 0) {
+      const n = collisions.length;
       items.push({
         code: "SSID_COLLISION",
         severity: "info",
-        text: `${collisions.length} BSSIDs share an SSID with at least one other BSSID in this workspace.`,
+        text: `${n} ${n === 1 ? "BSSID shares" : "BSSIDs share"} an SSID with at least one other BSSID in this workspace.`,
       });
     }
 
     const authChanges = accessPoints.filter((ap) => ap.auth_changed);
     if (authChanges.length > 0) {
+      const n = authChanges.length;
       items.push({
         code: "AUTH_SHIFT",
         severity: "warning",
-        text: `${authChanges.length} BSSIDs exhibited authentication mode changes across observations.`,
+        text: `${n} ${n === 1 ? "BSSID" : "BSSIDs"} exhibited authentication mode changes across observations.`,
       });
     }
 
     const deprecated = accessPoints.filter((ap) => ap.deprecated_crypto);
     if (deprecated.length > 0) {
+      const n = deprecated.length;
       items.push({
         code: "DEPRECATED_CRYPTO",
         severity: "warning",
-        text: `${deprecated.length} BSSIDs advertised deprecated WEP or WPA1-era configurations.`,
+        text: `${n} ${n === 1 ? "BSSID" : "BSSIDs"} advertised deprecated WEP or WPA1-era configurations.`,
       });
     }
 
     if (metrics.openAps > 0) {
+      const n = metrics.openAps;
       items.push({
         code: "EXPLICIT_OPEN",
         severity: "alert",
-        text: `${metrics.openAps} BSSIDs explicitly advertised unauthenticated OPEN access.`,
+        text: `${n} ${n === 1 ? "BSSID" : "BSSIDs"} explicitly advertised unauthenticated OPEN access.`,
       });
     }
 
     if (metrics.missingAccuracyCount > 0) {
+      const n = metrics.missingAccuracyCount;
       items.push({
         code: "GPS_QUALITY",
         severity: "warning",
-        text: `${metrics.missingAccuracyCount} observation rows lack valid GPS coordinates or AccuracyMeters.`,
+        text: `${n} ${n === 1 ? "observation row lacks" : "observation rows lack"} valid GPS coordinates or AccuracyMeters.`,
       });
     }
 
@@ -161,42 +182,25 @@ export default function DashboardPage() {
 
   const lastCompletedImport = importFiles.find((f) => f.status === "completed");
 
-  const ghostState: GhostState = React.useMemo(() => {
-    if (isLoading) return "ANALYZING";
-    if (observations.length === 0) return "EMPTY";
-    if (metrics.openAps > 0 || (lastCompletedImport?.warnings_count ?? 0) > 0) {
-      return "ALERT";
-    }
-    return "IDLE";
-  }, [isLoading, observations.length, metrics.openAps, lastCompletedImport]);
-
-  const ghostMessage = React.useMemo(() => {
-    if (!isLocalMode && !isSupabaseConfigured) {
-      return "Supabase backend unconfigured. Telemetry persistence inactive.";
-    }
-    if (isLoading) return "Analyzing observation records.";
-    if (observations.length === 0) return "Awaiting telemetry.";
-    if (metrics.openAps > 0) {
-      return `${metrics.openAps} explicitly OPEN access points indexed.`;
-    }
-    if (metrics.missingAccuracyCount > 0) {
-      return "Insufficient location accuracy on subset of observations.";
-    }
-    return "Data validation complete.";
-  }, [isLocalMode, isSupabaseConfigured, isLoading, observations.length, metrics]);
-
   return (
     <div className="space-y-5 max-w-7xl mx-auto">
-      {/* A. Welcome & Ghost Section */}
+      {/* A. Workspace Overview & Band/Risk Summary */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <div className="lg:col-span-7 border border-border bg-surface p-5 flex flex-col justify-between gap-4">
+        <div className="lg:col-span-7 border border-border bg-surface p-5 sm:p-6 flex flex-col justify-between gap-4">
           <div>
-            <div className="cad-label">WI-FI WORKSPACE OVERVIEW</div>
-            <h1 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight mt-1">
+            <div className="flex items-center justify-between gap-2">
+              <div className="cad-label text-telemetry">WI-FI WORKSPACE OVERVIEW</div>
+              <span className="font-mono text-[10px] text-text-muted tabular-nums">
+                {metrics.uniqueBssids} ROUTERS INDEXED
+              </span>
+            </div>
+            <h1 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight mt-1.5">
               Ghost Intel Dashboard
             </h1>
             <p className="text-xs font-mono text-text-secondary mt-2">
-              {lastCompletedImport
+              {!isLocalMode && !isSupabaseConfigured
+                ? "Supabase backend unconfigured."
+                : lastCompletedImport
                 ? `Latest Scan: ${lastCompletedImport.filename} (${new Date(
                     lastCompletedImport.completed_at ?? lastCompletedImport.created_at
                   ).toLocaleString()})`
@@ -206,14 +210,14 @@ export default function DashboardPage() {
           <div className="flex flex-wrap items-center gap-2">
             <Link
               href="/upload"
-              className="h-10 px-4 bg-telemetry text-white font-mono text-xs uppercase tracking-wider flex items-center gap-2 hover:opacity-90"
+              className="h-10 px-4 bg-telemetry text-white font-mono text-xs uppercase tracking-wider flex items-center gap-2 hover:opacity-90 transition-opacity"
             >
               <Upload className="w-3.5 h-3.5" />
               <span>Upload Scan CSV</span>
             </Link>
             <Link
               href="/map"
-              className="h-10 px-4 border border-border bg-bg text-text-primary font-mono text-xs uppercase tracking-wider flex items-center gap-2 hover:bg-surface-muted"
+              className="h-10 px-4 border border-border bg-bg text-text-primary font-mono text-xs uppercase tracking-wider flex items-center gap-2 hover:border-telemetry hover:bg-surface-muted transition-colors"
             >
               <Compass className="w-3.5 h-3.5 text-telemetry" />
               <span>Open Map &amp; Geofence</span>
@@ -221,16 +225,59 @@ export default function DashboardPage() {
           </div>
         </div>
 
-        <div className="lg:col-span-5">
-          <GhostCompanion
-            state={ghostState}
-            message={ghostMessage}
-            detail={
-              observations.length > 0
-                ? `${metrics.uniqueBssids} BSSIDs across ${metrics.totalObservations} observation rows`
-                : "Drop a GhostESP Companion CSV to begin."
-            }
-          />
+        <div className="lg:col-span-5 border border-border bg-surface p-5 flex flex-col justify-between gap-4">
+          <div className="flex items-center justify-between gap-2 border-b border-border pb-2.5">
+            <div className="flex items-center gap-2">
+              <Radio className="w-3.5 h-3.5 text-telemetry" />
+              <span className="cad-label text-text-primary">SPECTRUM &amp; PRIORITY ALERTS</span>
+            </div>
+            <div className="flex items-center gap-3 font-mono text-[10px] text-text-secondary tabular-nums">
+              <span>2.4 GHz: <strong className="text-text-primary">{metrics.band24}</strong></span>
+              <span>5/6 GHz: <strong className="text-text-primary">{metrics.band56}</strong></span>
+            </div>
+          </div>
+
+          {isLoading ? (
+            <div className="text-xs font-mono text-text-secondary py-3">
+              Loading workspace telemetry...
+            </div>
+          ) : flaggedAps.length > 0 ? (
+            <div className="space-y-1.5">
+              {flaggedAps.map((ap) => (
+                <Link
+                  key={ap.id}
+                  href={`/networks?q=${encodeURIComponent(ap.bssid)}`}
+                  className="flex items-center justify-between gap-2 border border-border bg-bg px-2.5 py-1.5 text-xs font-mono hover:border-telemetry transition-colors"
+                >
+                  <span className="truncate text-text-primary">
+                    {ap.is_hidden_ssid ? "<Hidden>" : ap.primary_ssid ?? ap.bssid}
+                  </span>
+                  <span
+                    className={`shrink-0 text-[10px] uppercase ${
+                      ap.auth_classification === "OPEN" ? "text-exposure" : "text-unknown"
+                    }`}
+                  >
+                    {ap.auth_classification === "OPEN" ? "OPEN" : "DEPRECATED"} · {ap.peak_rssi ?? "—"} dBm
+                  </span>
+                </Link>
+              ))}
+            </div>
+          ) : observations.length > 0 ? (
+            <div className="text-xs font-mono text-protected py-2">
+              No unencrypted OPEN or deprecated WEP/WPA1 networks flagged in this scope.
+            </div>
+          ) : (
+            <div className="text-xs font-mono text-text-secondary py-2">
+              Upload a GhostESP or WiGLE CSV to analyze channel usage and open-network risks.
+            </div>
+          )}
+
+          <div className="flex items-center justify-between text-[11px] font-mono text-text-muted border-t border-border-subtle pt-2">
+            <span>{observations.length} observation records</span>
+            <Link href="/networks" className="text-telemetry hover:underline">
+              Inspect all →
+            </Link>
+          </div>
         </div>
       </div>
 
@@ -392,12 +439,12 @@ export default function DashboardPage() {
         <div className="lg:col-span-5 border border-border bg-surface p-4 flex flex-col justify-between gap-4">
           <div>
             <div className="flex items-center justify-between">
-              <span className="cad-label">GEOGRAPHIC INTELLIGENCE PREVIEW</span>
+              <span className="cad-label">GPS COVERAGE SUMMARY</span>
               <Link
                 href="/map"
                 className="text-xs font-mono text-telemetry flex items-center gap-1 hover:underline"
               >
-                <span>FULL RF MAP</span>
+                <span>OPEN MAP</span>
                 <ArrowUpRight className="w-3.5 h-3.5" />
               </Link>
             </div>
@@ -423,7 +470,7 @@ export default function DashboardPage() {
         </div>
 
         <div className="lg:col-span-7 border border-border bg-surface p-4">
-          <div className="cad-label mb-3">COMPUTED INTELLIGENCE HIGHLIGHTS</div>
+          <div className="cad-label mb-3">COMPUTED FINDINGS</div>
           {highlights.length === 0 ? (
             <div className="text-xs font-mono text-text-secondary py-4">
               No findings computed yet. Highlights appear strictly from verified

@@ -26,7 +26,7 @@ export const NAV_ITEMS: NavItem[] = [
     shortLabel: "Overview",
     href: "/dashboard",
     icon: Activity,
-    sysTag: "OVERVIEW // COMMAND CENTER",
+    sysTag: "OVERVIEW",
   },
   {
     code: "02",
@@ -34,7 +34,7 @@ export const NAV_ITEMS: NavItem[] = [
     shortLabel: "Upload",
     href: "/upload",
     icon: Upload,
-    sysTag: "UPLOAD // CSV SCAN IMPORTER",
+    sysTag: "UPLOAD CSV",
   },
   {
     code: "03",
@@ -42,7 +42,7 @@ export const NAV_ITEMS: NavItem[] = [
     shortLabel: "Map",
     href: "/map",
     icon: Compass,
-    sysTag: "MAP // GEOFENCE & HEATMAP",
+    sysTag: "3D CAMPUS MAP & GEOFENCE",
   },
   {
     code: "04",
@@ -50,7 +50,7 @@ export const NAV_ITEMS: NavItem[] = [
     shortLabel: "Networks",
     href: "/networks",
     icon: Radio,
-    sysTag: "NETWORKS // SECURITY LIST",
+    sysTag: "WI-FI NETWORKS",
   },
   {
     code: "05",
@@ -58,7 +58,7 @@ export const NAV_ITEMS: NavItem[] = [
     shortLabel: "Sessions",
     href: "/surveys",
     icon: Layers,
-    sysTag: "SESSIONS // SURVEY HISTORY",
+    sysTag: "SCAN SESSIONS",
   },
   {
     code: "06",
@@ -66,7 +66,7 @@ export const NAV_ITEMS: NavItem[] = [
     shortLabel: "Lab",
     href: "/resilience-lab",
     icon: ShieldAlert,
-    sysTag: "LAB // PMF RESILIENCE NOTES",
+    sysTag: "PMF RESILIENCE LAB",
   },
   {
     code: "07",
@@ -74,7 +74,7 @@ export const NAV_ITEMS: NavItem[] = [
     shortLabel: "Reports",
     href: "/reports",
     icon: FileText,
-    sysTag: "REPORTS // EXPORT & SUMMARY",
+    sysTag: "REPORTS & EXPORT",
   },
   {
     code: "08",
@@ -82,6 +82,6 @@ export const NAV_ITEMS: NavItem[] = [
     shortLabel: "Settings",
     href: "/settings",
     icon: Settings,
-    sysTag: "SETTINGS // WORKSPACE CONFIG",
+    sysTag: "SETTINGS",
   },
 ];

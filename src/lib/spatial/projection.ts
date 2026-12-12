@@ -88,13 +88,14 @@ export function buildSpatialField(
   originLat: number | null;
   originLon: number | null;
   nodes: SpatialBssidNode[];
+  spreadMeters: number;
 } {
   const gpsObs = observations.filter(
     (o) => o.has_valid_gps && o.latitude !== null && o.longitude !== null
   );
 
   if (gpsObs.length === 0) {
-    return { originLat: null, originLon: null, nodes: [] };
+    return { originLat: null, originLon: null, nodes: [], spreadMeters: 30 };
   }
 
   const originLat =
@@ -111,6 +112,7 @@ export function buildSpatialField(
   }
 
   const nodes: SpatialBssidNode[] = [];
+  let maxRadius = 25;
   for (const ap of accessPoints) {
     const list = obsByBssid.get(ap.bssid);
     if (!list || list.length === 0) continue;
@@ -129,6 +131,9 @@ export function buildSpatialField(
       originLon
     );
 
+    const dist = Math.hypot(xMeters, zMeters);
+    if (dist > maxRadius) maxRadius = dist;
+
     nodes.push({
       ap,
       xMeters,
@@ -138,5 +143,5 @@ export function buildSpatialField(
     });
   }
 
-  return { originLat, originLon, nodes };
+  return { originLat, originLon, nodes, spreadMeters: maxRadius };
 }

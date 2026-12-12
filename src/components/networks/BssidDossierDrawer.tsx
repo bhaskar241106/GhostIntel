@@ -34,12 +34,12 @@ export function AuthBadge({
   };
   return (
     <span
-      className={`inline-flex items-center gap-1 px-2 py-0.5 border text-[10px] font-mono uppercase tracking-wider ${styles[classification]}`}
+      className={`inline-flex items-center gap-1 px-2 py-0.5 border text-[10px] font-mono uppercase tracking-wider whitespace-nowrap shrink-0 ${styles[classification]}`}
       title={labels[classification]}
     >
-      {classification === "OPEN" && <ShieldAlert className="w-3 h-3" />}
-      {classification === "PROTECTED" && <ShieldCheck className="w-3 h-3" />}
-      {classification === "UNKNOWN" && <HelpCircle className="w-3 h-3" />}
+      {classification === "OPEN" && <ShieldAlert className="w-3 h-3 shrink-0" />}
+      {classification === "PROTECTED" && <ShieldCheck className="w-3 h-3 shrink-0" />}
+      {classification === "UNKNOWN" && <HelpCircle className="w-3 h-3 shrink-0" />}
       {labels[classification]}
     </span>
   );

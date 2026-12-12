@@ -159,9 +159,9 @@ export default function ResilienceLabPage() {
       <div className="border border-border bg-surface p-5 space-y-3">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <div className="cad-label">SYS.05 // CONTROLLED WIRELESS RESILIENCE LAB</div>
+            <div className="cad-label">CONTROLLED WIRELESS RESILIENCE LAB</div>
             <h1 className="font-display text-xl font-semibold tracking-tight mt-1">
-              AUTHORIZED PMF (IEEE 802.11w) RESILIENCE RECORDKEEPING
+              Authorized PMF (IEEE 802.11w) Resilience Logbook
             </h1>
           </div>
           <ShieldAlert className="w-5 h-5 text-telemetry shrink-0" />

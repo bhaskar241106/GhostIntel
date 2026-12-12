@@ -10,7 +10,7 @@ import {
   ChevronDown,
   ChevronUp,
   Database,
-  Sparkles,
+  Play,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { useWorkspace } from "@/components/providers/WorkspaceProvider";
@@ -84,8 +84,9 @@ export default function UploadPage() {
     if (csvFiles.length === 0) return;
 
     if (isLocalMode) {
-      const items: FileQueueItem[] = csvFiles.map((file) => ({
-        id: `${file.name}-${file.size}-${Date.now()}`,
+      const stamp = Date.now();
+      const items: FileQueueItem[] = csvFiles.map((file, idx) => ({
+        id: `${file.name}-${file.size}-${stamp}-${idx}`,
         file,
         stage: "uploading",
       }));
@@ -154,8 +155,9 @@ export default function UploadPage() {
     } = await supabase.auth.getUser();
     if (!user) return;
 
-    const items: FileQueueItem[] = csvFiles.map((file) => ({
-      id: `${file.name}-${file.size}-${Date.now()}`,
+    const stamp = Date.now();
+    const items: FileQueueItem[] = csvFiles.map((file, idx) => ({
+      id: `${file.name}-${file.size}-${stamp}-${idx}`,
       file,
       stage: "uploading",
     }));
@@ -213,23 +215,43 @@ export default function UploadPage() {
     }
   };
 
-  const handleLoadSampleScan = () => {
+  const [sampleNotice, setSampleNotice] = React.useState<string | null>(null);
+
+  const handleLoadSampleScan = async () => {
+    setSampleNotice(null);
     const sampleCsv = [
       "WigleWifi-1.4,appRelease=1.0,model=GhostESP,release=1.0,device=ESP32,display=none,board=esp32,brand=GhostESP",
       "MAC,SSID,AuthMode,FirstSeen,Channel,RSSI,CurrentLatitude,CurrentLongitude,AltitudeMeters,AccuracyMeters,Type",
-      "AA:11:22:33:44:01,Campus-Main-WiFi,[WPA2-PSK-CCMP][ESS],2026-12-10 10:01:00,6,-48,16.4952,80.5008,24,6,WIFI",
-      "AA:11:22:33:44:02,Guest-Open-Hotspot,[ESS][OPEN],2026-12-10 10:02:10,1,-56,16.4956,80.5013,24,8,WIFI",
-      "AA:11:22:33:44:03,Library-OWE-Public,[OWE][ESS],2026-12-10 10:03:20,11,-63,16.4948,80.5002,24,10,WIFI",
-      "AA:11:22:33:44:04,Hostel-Block-3,[WPA2-PSK-CCMP][WPA3-SAE][ESS],2026-12-10 10:04:05,36,-51,16.4950,80.5016,25,5,WIFI",
-      "AA:11:22:33:44:05,Cafe-Free-WiFi,[OPEN],2026-12-10 10:05:15,6,-69,16.4961,80.4997,23,12,WIFI",
-      "AA:11:22:33:44:06,Lab-IoT-Legacy,[WPA-PSK-TKIP][ESS],2026-12-10 10:06:00,1,-74,16.4945,80.5011,24,9,WIFI",
-      "AA:11:22:33:44:07,,[WPA2-PSK-CCMP][ESS],2026-12-10 10:06:45,11,-79,16.4958,80.5004,24,11,WIFI",
-      "AA:11:22:33:44:01,Campus-Main-WiFi,[WPA2-PSK-CCMP][ESS],2026-12-10 10:08:00,6,-44,16.4953,80.5009,24,5,WIFI",
-      "AA:11:22:33:44:08,Campus-Main-WiFi,[WPA2-PSK-CCMP][ESS],2026-12-10 10:09:15,11,-60,16.4965,80.5020,24,7,WIFI",
+      "AA:11:22:33:44:01,PSCMR-Main-WiFi,[WPA2-PSK-CCMP][ESS],2026-12-10 10:01:00,6,-46,16.523721,80.613615,24,6,WIFI",
+      "AA:11:22:33:44:02,Guest-Open-Hotspot,[ESS][OPEN],2026-12-10 10:02:10,1,-56,16.523550,80.613150,24,8,WIFI",
+      "AA:11:22:33:44:03,Library-OWE-Public,[OWE][ESS],2026-12-10 10:03:20,11,-61,16.523880,80.613820,24,10,WIFI",
+      "AA:11:22:33:44:04,PSCMR-CSE-Lab,[WPA2-PSK-CCMP][WPA3-SAE][ESS],2026-12-10 10:04:05,36,-51,16.524050,80.613550,25,5,WIFI",
+      "AA:11:22:33:44:05,Canteen-Free-WiFi,[OPEN],2026-12-10 10:05:15,6,-68,16.523320,80.613780,23,12,WIFI",
+      "AA:11:22:33:44:06,Lab-IoT-Legacy,[WPA-PSK-TKIP][ESS],2026-12-10 10:06:00,1,-72,16.523620,80.612650,24,9,WIFI",
+      "AA:11:22:33:44:07,,[WPA2-PSK-CCMP][ESS],2026-12-10 10:06:45,11,-78,16.523900,80.612900,24,11,WIFI",
+      "AA:11:22:33:44:01,PSCMR-Main-WiFi,[WPA2-PSK-CCMP][ESS],2026-12-10 10:08:00,6,-43,16.523740,80.613660,24,5,WIFI",
+      "AA:11:22:33:44:08,PSCMR-Main-WiFi,[WPA2-PSK-CCMP][ESS],2026-12-10 10:09:15,11,-59,16.523420,80.613350,24,7,WIFI",
     ].join("\n");
-    const demoFile = new File([sampleCsv], `demo-campus-scan-${Date.now()}.csv`, {
+    const demoFile = new File([sampleCsv], "sample-campus-scan.csv", {
       type: "text/csv",
     });
+
+    if (isLocalMode) {
+      const existing = await getLocalImportFiles();
+      const buffer = await demoFile.arrayBuffer();
+      const hashBuf = await crypto.subtle.digest("SHA-256", buffer);
+      const hashHex = Array.from(new Uint8Array(hashBuf))
+        .map((b) => b.toString(16).padStart(2, "0"))
+        .join("");
+      const dup = existing.find((f) => f.sha256 === hashHex);
+      if (dup) {
+        setSampleNotice(
+          `Sample scan is already loaded (${dup.filename}). You can explore it in Dashboard, Map, or Networks.`
+        );
+        return;
+      }
+    }
+
     void processFiles([demoFile]);
   };
 
@@ -255,7 +277,7 @@ export default function UploadPage() {
             onClick={handleLoadSampleScan}
             className="h-9 px-3 border border-telemetry bg-telemetry/10 text-telemetry text-xs font-mono uppercase inline-flex items-center gap-1.5 hover:bg-telemetry/20"
           >
-            <Sparkles className="w-3.5 h-3.5" />
+            <Play className="w-3.5 h-3.5" />
             <span>Load Sample Scan</span>
           </button>
           <div className="flex items-center gap-2 text-xs font-mono text-text-secondary border border-border bg-bg px-3 py-2">
@@ -266,6 +288,13 @@ export default function UploadPage() {
           </div>
         </div>
       </div>
+
+      {sampleNotice && (
+        <div className="border border-protected bg-protected/10 px-4 py-2.5 text-xs font-mono text-protected flex items-center gap-2">
+          <CheckCircle2 className="w-4 h-4 shrink-0" />
+          <span>{sampleNotice}</span>
+        </div>
+      )}
 
       {/* Survey Assignment Bar */}
       <div className="border border-border bg-surface p-4 grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
@@ -285,7 +314,12 @@ export default function UploadPage() {
             </button>
             <button
               type="button"
-              onClick={() => setSurveyMode("existing")}
+              onClick={() => {
+                setSurveyMode("existing");
+                if (!existingSurveyId && surveys.length > 0) {
+                  setExistingSurveyId(surveys[0].id);
+                }
+              }}
               className={`h-10 text-xs font-mono uppercase ${
                 surveyMode === "existing"
                   ? "bg-surface-muted text-text-primary"

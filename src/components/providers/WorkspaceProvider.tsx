@@ -38,7 +38,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
   const [workspace] = React.useState<Workspace | null>(LOCAL_WORKSPACE);
   const [surveys, setSurveys] = React.useState<Survey[]>([]);
   const [selectedSurveyId, setSelectedSurveyId] = React.useState<string>("all");
-  const [userEmail] = React.useState<string | null>("LOCAL OPERATOR");
+  const [userEmail] = React.useState<string | null>("Local IndexedDB");
   const [isLoading, setIsLoading] = React.useState<boolean>(true);
 
   const refreshWorkspace = React.useCallback(async () => {

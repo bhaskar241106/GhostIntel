@@ -262,16 +262,15 @@ export default function ReportsPage() {
       "## Network Inventory",
       "| Wi-Fi Name (SSID) | MAC Address (BSSID) | Security | Peak Signal | Scans | Channels |",
       "|---|---|---|---|---|---|",
-      ...sortedAps.map(
-        (ap) =>
-          `| ${ap.is_hidden_ssid ? "<Hidden>" : ap.primary_ssid ?? "—"} | ${
-            ap.bssid
-          } | ${SECURITY_LABELS[ap.auth_classification]} | ${
-            ap.peak_rssi !== null ? `${ap.peak_rssi} dBm` : "—"
-          } | ${ap.observation_count} | ${
-            ap.channels_observed?.join(", ") || "—"
-          } |`
-      ),
+      ...sortedAps.map((ap) => {
+        const esc = (v: string) => v.replace(/\|/g, "\\|");
+        const ssid = esc(ap.is_hidden_ssid ? "<Hidden>" : ap.primary_ssid ?? "—");
+        const auth = esc(SECURITY_LABELS[ap.auth_classification]);
+        const chans = esc(ap.channels_observed?.join(", ") || "—");
+        return `| ${ssid} | ${ap.bssid} | ${auth} | ${
+          ap.peak_rssi !== null ? `${ap.peak_rssi} dBm` : "—"
+        } | ${ap.observation_count} | ${chans} |`;
+      }),
     ];
 
     const blob = new Blob([lines.join("\n")], {
@@ -370,8 +369,8 @@ export default function ReportsPage() {
       <div className="border border-border bg-surface p-5 space-y-4 print:border-none">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <div className="cad-label">WI-FI SECURITY &amp; COVERAGE REPORTS</div>
-            <h1 className="font-display text-xl font-semibold tracking-tight mt-0.5">
+            <div className="cad-label text-telemetry">WI-FI SECURITY &amp; COVERAGE REPORTS</div>
+            <h1 className="font-display text-xl sm:text-2xl font-semibold tracking-tight mt-0.5">
               Generate &amp; Export Scan Reports
             </h1>
             <p className="text-xs font-mono text-text-secondary mt-1">
@@ -383,7 +382,7 @@ export default function ReportsPage() {
           <button
             type="button"
             onClick={handleGenerateReport}
-            className="h-10 px-4 bg-telemetry text-white text-xs font-mono uppercase tracking-wider inline-flex items-center gap-2 hover:opacity-90 shrink-0 print:hidden"
+            className="h-10 px-4 bg-telemetry text-white text-xs font-mono uppercase tracking-wider inline-flex items-center gap-2 hover:opacity-90 active:translate-y-[0.5px] transition-all shrink-0 print:hidden"
           >
             <RefreshCw className="w-3.5 h-3.5" />
             <span>Generate Report</span>
@@ -564,9 +563,9 @@ export default function ReportsPage() {
                     : "Unavailable"}
                 </strong>
               </li>
-              <li className="flex justify-between gap-2">
-                <span>Scan window:</span>
-                <strong className="text-text-primary text-right truncate">
+              <li className="flex flex-col sm:flex-row sm:justify-between gap-1 sm:gap-3">
+                <span className="whitespace-nowrap shrink-0">Scan window:</span>
+                <strong className="text-text-primary sm:text-right">
                   {reportSummary.timeRange.earliest
                     ? `${new Date(
                         reportSummary.timeRange.earliest

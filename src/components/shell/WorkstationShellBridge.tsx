@@ -7,6 +7,8 @@ import {
   useWorkspace,
 } from "@/components/providers/WorkspaceProvider";
 
+import { getLocalTelemetry } from "@/lib/local/local-store";
+
 function ShellInner({ children }: { children: React.ReactNode }) {
   const {
     workspace,
@@ -17,13 +19,32 @@ function ShellInner({ children }: { children: React.ReactNode }) {
     isLocalMode,
   } = useWorkspace();
 
+  const [alertsCount, setAlertsCount] = React.useState(0);
+
+  React.useEffect(() => {
+    let active = true;
+    getLocalTelemetry(selectedSurveyId)
+      .then((res) => {
+        if (!active) return;
+        const count = res.accessPoints.filter(
+          (ap) => ap.auth_classification === "OPEN" || ap.deprecated_crypto
+        ).length;
+        setAlertsCount(count);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [selectedSurveyId, surveys]);
+
   return (
     <AppShell
-      workspaceName={workspace?.name ?? "Primary Recon Workspace"}
+      workspaceName={workspace?.name ?? "Local Recon Workspace"}
       userEmail={userEmail}
       surveys={surveys}
       selectedSurveyId={selectedSurveyId}
       onSelectSurvey={setSelectedSurveyId}
+      systemAlertsCount={alertsCount}
       isLocalMode={isLocalMode}
     >
       {children}

@@ -64,9 +64,36 @@ body {
 .cad-label {
   font-family: var(--font-jetbrains-mono), monospace;
   font-size: 10px;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--text-secondary);
+}
+
+@media print {
+  :root,
+  .dark {
+    --bg-main: #ffffff !important;
+    --bg-surface: #ffffff !important;
+    --bg-surface-muted: #f5f5f5 !important;
+    --border-structural: #d4d4d8 !important;
+    --border-subtle: #e4e4e7 !important;
+    --text-primary: #111827 !important;
+    --text-secondary: #4b5563 !important;
+    --text-muted: #6b7280 !important;
+  }
+  body {
+    background: #ffffff !important;
+    color: #111827 !important;
+  }
+  aside,
+  header,
+  nav {
+    display: none !important;
+  }
+  main {
+    padding: 0 !important;
+    background-image: none !important;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -100,11 +127,15 @@ body {
 
 /* Leaflet theme integration */
 .leaflet-container {
-  background: var(--bg-main) !important;
+  background-color: var(--bg-main) !important;
+  background-image:
+    linear-gradient(to right, var(--cad-grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--cad-grid-line) 1px, transparent 1px) !important;
+  background-size: 32px 32px !important;
   font-family: var(--font-jetbrains-mono), monospace;
 }
 
-.leaflet-dark-tiles .leaflet-tile-pane {
+.leaflet-osm-invert .leaflet-tile-pane {
   filter: invert(100%) hue-rotate(180deg) brightness(92%) contrast(92%) saturate(85%);
 }
 

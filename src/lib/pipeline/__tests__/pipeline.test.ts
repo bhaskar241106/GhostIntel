@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { classifyAuthMode } from "../auth-classifier";
 import { parseGhostEspCsv } from "../csv-parser";
 import { aggregateByBssid } from "../aggregate";
-import { normalizeBssid } from "../normalize";
+import { normalizeBssid, normalizeSsid, sanitizeDisplaySsid } from "../normalize";
 
 describe("Conservative Auth Classification", () => {
   it("classifies [ESS] alone as UNKNOWN (never automatically OPEN)", () => {
@@ -93,5 +93,13 @@ describe("BSSID Normalization & GhostESP CSV Parser", () => {
     expect(ap1?.ssidCollision).toBe(true);
     expect(ap3?.ssidCollision).toBe(true);
     expect(ap3?.authClassification).toBe("OPEN");
+  });
+
+  it("repairs Latin-1 UTF-8 mojibake and strips truncated fragments from SSIDs", () => {
+    // UTF-8 "Café" encoded as Latin-1: "CafÃ©"
+    expect(normalizeSsid("CafÃ©").ssid).toBe("Café");
+    // Truncated mojibake like "Ã°ÂŸÂ«Â" -> cleaned cleanly
+    expect(sanitizeDisplaySsid("Ã°ÂŸÂ«Â")).toBe("<Unreadable SSID>");
+    expect(normalizeSsid("TestÃ°ÂŸ").ssid).toBe("Test");
   });
 });

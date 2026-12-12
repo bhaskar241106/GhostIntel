@@ -119,7 +119,7 @@ function NetworksContent() {
               setAuthFilter(e.target.value as AuthClassification | "ALL")
             }
             aria-label="Filter by security level"
-            className="h-10 px-3 bg-bg border border-border text-xs font-mono text-text-primary focus:outline-none focus:border-telemetry"
+            className="h-10 px-3 py-0 leading-normal bg-bg border border-border text-xs font-mono text-text-primary focus:outline-none focus:border-telemetry"
           >
             <option value="ALL">All Security Levels</option>
             <option value="OPEN">Open (No Password)</option>
@@ -171,10 +171,10 @@ function NetworksContent() {
             )}
           </div>
         ) : (
-          <table className="w-full text-left border-collapse text-xs font-mono min-w-[820px]">
+          <table className="w-full text-left border-collapse text-xs font-mono">
             <thead>
               <tr className="border-b border-border bg-bg text-text-secondary">
-                <th className="py-3 px-3 font-medium sticky left-0 bg-bg z-10 border-r border-border-subtle">
+                <th className="py-2.5 px-3 font-medium sticky left-0 bg-bg z-10 border-r border-border-subtle whitespace-nowrap">
                   <button
                     type="button"
                     onClick={() => toggleSort("bssid")}
@@ -183,7 +183,7 @@ function NetworksContent() {
                     BSSID <ArrowUpDown className="w-3 h-3" />
                   </button>
                 </th>
-                <th className="py-3 px-3 font-medium">
+                <th className="py-2.5 px-3 font-medium whitespace-nowrap">
                   <button
                     type="button"
                     onClick={() => toggleSort("primary_ssid")}
@@ -192,9 +192,9 @@ function NetworksContent() {
                     SSID <ArrowUpDown className="w-3 h-3" />
                   </button>
                 </th>
-                <th className="py-3 px-3 font-medium">CLASSIFICATION</th>
-                <th className="py-3 px-3 font-medium">RAW AUTH</th>
-                <th className="py-3 px-3 font-medium text-right">
+                <th className="py-2.5 px-3 font-medium whitespace-nowrap">SECURITY</th>
+                <th className="py-2.5 px-3 font-medium hidden lg:table-cell whitespace-nowrap">RAW AUTH</th>
+                <th className="py-2.5 px-3 font-medium text-right whitespace-nowrap">
                   <button
                     type="button"
                     onClick={() => toggleSort("peak_rssi")}
@@ -203,7 +203,7 @@ function NetworksContent() {
                     PEAK RSSI <ArrowUpDown className="w-3 h-3" />
                   </button>
                 </th>
-                <th className="py-3 px-3 font-medium text-right">
+                <th className="py-2.5 px-3 font-medium text-right whitespace-nowrap">
                   <button
                     type="button"
                     onClick={() => toggleSort("observation_count")}
@@ -212,8 +212,8 @@ function NetworksContent() {
                     OBS <ArrowUpDown className="w-3 h-3" />
                   </button>
                 </th>
-                <th className="py-3 px-3 font-medium">CHANNELS</th>
-                <th className="py-3 px-3 font-medium">FLAGS</th>
+                <th className="py-2.5 px-3 font-medium hidden md:table-cell whitespace-nowrap">CH</th>
+                <th className="py-2.5 px-3 font-medium whitespace-nowrap">FLAGS</th>
               </tr>
             </thead>
             <tbody>
@@ -223,32 +223,35 @@ function NetworksContent() {
                   onClick={() => setSelectedAp(ap)}
                   className="border-b border-border-subtle hover:bg-surface-muted/50 cursor-pointer"
                 >
-                  <td className="py-3 px-3 font-semibold text-text-primary sticky left-0 bg-surface z-10 border-r border-border-subtle tabular-nums">
+                  <td className="py-2.5 px-3 font-semibold text-text-primary sticky left-0 bg-surface z-10 border-r border-border-subtle tabular-nums whitespace-nowrap">
                     {ap.bssid}
                   </td>
-                  <td className="py-3 px-3 text-text-primary max-w-[180px] truncate">
+                  <td className="py-2.5 px-3 text-text-primary max-w-[160px] truncate" title={ap.primary_ssid ?? ""}>
                     {ap.is_hidden_ssid ? (
                       <span className="text-text-muted">&lt;HIDDEN&gt;</span>
                     ) : (
                       ap.primary_ssid ?? "—"
                     )}
                   </td>
-                  <td className="py-3 px-3">
+                  <td className="py-2.5 px-3 whitespace-nowrap">
                     <AuthBadge classification={ap.auth_classification} />
                   </td>
-                  <td className="py-3 px-3 text-text-secondary max-w-[180px] truncate">
+                  <td
+                    className="py-2.5 px-3 text-text-secondary max-w-[160px] truncate hidden lg:table-cell"
+                    title={ap.raw_auth_modes?.join(", ") || ""}
+                  >
                     {ap.raw_auth_modes?.join(", ") || "—"}
                   </td>
-                  <td className="py-3 px-3 text-right tabular-nums">
+                  <td className="py-2.5 px-3 text-right tabular-nums whitespace-nowrap">
                     {ap.peak_rssi !== null ? `${ap.peak_rssi} dBm` : "—"}
                   </td>
-                  <td className="py-3 px-3 text-right tabular-nums">
+                  <td className="py-2.5 px-3 text-right tabular-nums whitespace-nowrap">
                     {ap.observation_count}
                   </td>
-                  <td className="py-3 px-3 tabular-nums text-text-secondary">
+                  <td className="py-2.5 px-3 tabular-nums text-text-secondary hidden md:table-cell whitespace-nowrap">
                     {ap.channels_observed?.join(", ") || "—"}
                   </td>
-                  <td className="py-3 px-3">
+                  <td className="py-2.5 px-3 whitespace-nowrap">
                     <div className="flex items-center gap-1.5">
                       {ap.ssid_collision && (
                         <span

@@ -1,155 +1,63 @@
 import Link from "next/link";
-import {
-  ArrowRight,
-  Compass,
-  FileText,
-  Layers,
-  MapPin,
-  Radio,
-  ShieldCheck,
-  Upload,
-} from "lucide-react";
-import { ThemeToggle } from "@/components/shell/ThemeToggle";
+import { ArrowRight, Compass, FileText, Radio, ShieldCheck, Upload } from "lucide-react";
+import { LandingHeader } from "@/components/landing/LandingHeader";
+import { LandingWorkspacePanel } from "@/components/landing/LandingWorkspacePanel";
 
 const WORKFLOW_STEPS = [
   {
     step: "01",
-    title: "Upload Your Scan File",
+    title: "Import GhostESP or WiGLE CSV",
     description:
-      "Drop a GhostESP or WiGLE CSV file—or load the built-in sample dataset in one click. Everything stays locally in your browser.",
+      "Drop raw scan CSVs straight from your ESP32 or mobile scanner. Deduplication, BSSID normalization, and GPS validation happen automatically in your browser.",
     href: "/upload",
     cta: "Upload CSV",
   },
   {
     step: "02",
-    title: "Map & Set a Geofence",
+    title: "Explore Street Map, Heatmap & Geofence",
     description:
-      "See every Wi-Fi signal on a dark or light street map, turn on the signal heatmap, and draw a geofence radius around any area.",
+      "Plot GPS-tagged observations on a 2D street map with RSSI signal heatmaps, drop a circular geofence (25m–2000m), and inspect 3D signal towers side by side.",
     href: "/map",
     cta: "Open Map",
   },
   {
     step: "03",
-    title: "Generate Your Report",
+    title: "Audit Networks & Export Reports",
     description:
-      "Spot open/unencrypted networks at a glance and export a clear HTML, Markdown, CSV, JSON, or printable PDF security report.",
+      "Filter by security level, detect shared-SSID collisions or deprecated WEP/WPA1 configurations, and export clean HTML, Markdown, CSV, JSON, or Print PDF reports.",
     href: "/reports",
-    cta: "View Reports",
-  },
-];
-
-const CAPABILITIES = [
-  {
-    icon: MapPin,
-    title: "Geofenced Signal Heatmaps",
-    description:
-      "Click anywhere on the map to place a circular geofence, adjust the radius from 25m to 2000m, and filter heatmaps and network counts to that exact zone.",
-    href: "/map",
-  },
-  {
-    icon: Compass,
-    title: "2D Map & 3D Signal Towers",
-    description:
-      "Switch smoothly between a street map, a 3D signal-strength view, or a split screen to see where signals are strongest.",
-    href: "/map",
-  },
-  {
-    icon: Radio,
-    title: "Clear Security Ratings",
-    description:
-      "Every Wi-Fi router is grouped in plain English: Password Protected, Enhanced Open, Open (No Password), or Unknown—never guessing.",
-    href: "/networks",
-  },
-  {
-    icon: FileText,
-    title: "Instant Shareable Reports",
-    description:
-      "Generate clean summary reports with risk highlights and per-network findings, ready to download as HTML, Markdown, CSV, JSON, or PDF.",
-    href: "/reports",
+    cta: "Open Reports",
   },
 ];
 
 export default function LandingPage() {
   return (
     <div className="min-h-screen bg-bg text-text-primary flex flex-col">
-      {/* Top Header */}
-      <header className="border-b border-border bg-surface/95 sticky top-0 z-30 backdrop-blur-sm">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
-          <Link href="/" className="flex items-center gap-2.5 shrink-0">
-            <svg
-              width="24"
-              height="24"
-              viewBox="0 0 24 24"
-              fill="none"
-              className="text-text-primary shrink-0"
-              aria-hidden="true"
-            >
-              <path
-                d="M12 2.5C7.85786 2.5 4.5 5.85786 4.5 10V19.5L7.5 17.5L10 19.5L12 17.5L14 19.5L16.5 17.5L19.5 19.5V10C19.5 5.85786 16.1421 2.5 12 2.5Z"
-                stroke="currentColor"
-                strokeWidth="1.5"
-              />
-              <circle cx="12" cy="9.5" r="1.75" fill="var(--accent-telemetry)" />
-            </svg>
-            <div>
-              <div className="font-display text-sm font-semibold tracking-[0.14em] leading-none">
-                GHOST INTEL
-              </div>
-              <div className="font-mono text-[9px] tracking-[0.16em] text-text-secondary mt-1 leading-none">
-                WI-FI MAP &amp; SECURITY WORKSTATION
-              </div>
-            </div>
-          </Link>
+      <LandingHeader />
 
-          <nav className="hidden md:flex items-center gap-6 text-xs font-mono text-text-secondary">
-            <Link href="/dashboard" className="hover:text-text-primary transition-colors">
-              Dashboard
-            </Link>
-            <Link href="/upload" className="hover:text-text-primary transition-colors">
-              Upload Scan
-            </Link>
-            <Link href="/map" className="hover:text-text-primary transition-colors">
-              Map &amp; Geofence
-            </Link>
-            <Link href="/reports" className="hover:text-text-primary transition-colors">
-              Reports
-            </Link>
-          </nav>
-
-          <div className="flex items-center gap-2.5">
-            <ThemeToggle compact />
-            <Link
-              href="/dashboard"
-              className="h-10 px-4 bg-telemetry text-white font-mono text-xs uppercase tracking-wider inline-flex items-center gap-2 hover:opacity-90 transition-opacity"
-            >
-              <span>Open App</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </Link>
-          </div>
-        </div>
-      </header>
-
-      {/* Main Content */}
       <main className="flex-1 cad-grid-bg">
         {/* Hero */}
-        <section className="max-w-7xl mx-auto px-4 sm:px-6 pt-12 pb-14 lg:pt-20 lg:pb-20">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
-            <div className="lg:col-span-7 space-y-6">
+        <section className="max-w-7xl mx-auto px-4 sm:px-6 pt-10 pb-14 lg:pt-16 lg:pb-20">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
+            <div className="lg:col-span-6 space-y-6 lg:pt-2">
               <div className="inline-flex items-center gap-2 border border-border bg-surface px-3 py-1.5 text-[11px] font-mono text-text-secondary">
-                <span className="w-2 h-2 bg-protected inline-block" />
-                <span>NO LOGIN REQUIRED · LOCAL BROWSER WORKSPACE</span>
+                <Radio className="w-3.5 h-3.5 text-telemetry" />
+                <span>LOCAL-FIRST WI-FI RECONNAISSANCE WORKSTATION</span>
               </div>
 
-              <h1 className="font-display text-3xl sm:text-5xl font-semibold tracking-tight leading-[1.08]">
-                Understand your local Wi-Fi landscape with{" "}
-                <span className="text-telemetry">maps, heatmaps &amp; clear reports</span>.
+              <h1
+                className="font-display font-semibold tracking-tight text-text-primary leading-[1.02]"
+                style={{ fontSize: "clamp(2.25rem, 4.8vw, 4rem)" }}
+              >
+                Map, classify, and audit{" "}
+                <span className="text-telemetry">Wi-Fi scan captures</span>.
               </h1>
 
-              <p className="text-sm sm:text-base text-text-secondary leading-relaxed max-w-2xl">
-                Ghost Intel turns raw GhostESP or WiGLE wireless scan CSVs into an
-                easy-to-read visual workspace. Spot unprotected Wi-Fi networks, draw a
-                custom geofence area for signal heatmaps, inspect 3D signal coverage,
-                and export clean reports in seconds.
+              <p className="text-sm sm:text-base text-text-secondary leading-relaxed max-w-xl">
+                Ghost Intel converts GhostESP and WiGLE wardriving CSV files into
+                interactive street maps, signal heatmaps, geofence zones, and
+                shareable security reports—stored locally in IndexedDB with no
+                account or cloud upload required.
               </p>
 
               <div className="flex flex-wrap items-center gap-3 pt-1">
@@ -162,119 +70,88 @@ export default function LandingPage() {
                 </Link>
                 <Link
                   href="/map"
-                  className="h-11 px-5 border border-border bg-surface text-text-primary font-mono text-xs uppercase tracking-wider inline-flex items-center gap-2 hover:bg-surface-muted transition-colors"
+                  className="h-11 px-5 border border-border bg-surface text-text-primary font-mono text-xs uppercase tracking-wider inline-flex items-center gap-2 hover:border-telemetry transition-colors"
                 >
                   <Compass className="w-4 h-4 text-telemetry" />
-                  <span>Open Map &amp; Geofence</span>
+                  <span>Map &amp; Geofence</span>
                 </Link>
                 <Link
                   href="/dashboard"
-                  className="h-11 px-5 border border-border bg-bg text-text-secondary font-mono text-xs uppercase tracking-wider inline-flex items-center gap-2 hover:text-text-primary transition-colors"
+                  className="h-11 px-4 border border-border bg-bg text-text-secondary font-mono text-xs uppercase tracking-wider inline-flex items-center gap-2 hover:text-text-primary transition-colors"
                 >
-                  <span>Go to Dashboard</span>
+                  <span>Dashboard</span>
                   <ArrowRight className="w-3.5 h-3.5" />
                 </Link>
               </div>
-            </div>
 
-            {/* Tactical Summary Card */}
-            <div className="lg:col-span-5">
-              <div className="border border-border bg-surface p-5 sm:p-6 space-y-5">
-                <div className="flex items-center justify-between border-b border-border pb-3">
-                  <div>
-                    <div className="cad-label">LIVE WORKSTATION OVERVIEW</div>
-                    <div className="font-display text-base font-semibold mt-0.5">
-                      Built for Everyone — Zero Jargon
-                    </div>
-                  </div>
-                  <ShieldCheck className="w-5 h-5 text-telemetry" />
-                </div>
-
-                <div className="space-y-2.5 text-xs font-mono">
-                  <div className="border border-border bg-bg p-3 flex items-center justify-between">
-                    <div className="flex items-center gap-2.5">
-                      <span className="w-2.5 h-2.5 bg-protected inline-block" />
-                      <div>
-                        <div className="text-text-primary font-medium">Password Protected</div>
-                        <div className="text-[11px] text-text-secondary">
-                          Secured with WPA2 / WPA3 encryption
-                        </div>
-                      </div>
-                    </div>
-                    <span className="text-protected">SAFE</span>
-                  </div>
-
-                  <div className="border border-border bg-bg p-3 flex items-center justify-between">
-                    <div className="flex items-center gap-2.5">
-                      <span className="w-2.5 h-2.5 bg-unknown inline-block" />
-                      <div>
-                        <div className="text-text-primary font-medium">Enhanced Open</div>
-                        <div className="text-[11px] text-text-secondary">
-                          Public Wi-Fi with OWE encryption
-                        </div>
-                      </div>
-                    </div>
-                    <span className="text-unknown">PUBLIC</span>
-                  </div>
-
-                  <div className="border border-border bg-bg p-3 flex items-center justify-between">
-                    <div className="flex items-center gap-2.5">
-                      <span className="w-2.5 h-2.5 bg-exposure inline-block" />
-                      <div>
-                        <div className="text-text-primary font-medium">Open (No Password)</div>
-                        <div className="text-[11px] text-text-secondary">
-                          Unencrypted network traffic
-                        </div>
-                      </div>
-                    </div>
-                    <span className="text-exposure">REVIEW</span>
+              <div className="grid grid-cols-3 border border-border bg-surface divide-x divide-border">
+                <div className="p-3">
+                  <div className="cad-label">STORAGE</div>
+                  <div className="font-mono text-xs font-medium text-text-primary mt-1">
+                    Local IndexedDB
                   </div>
                 </div>
-
-                <div className="border border-border-subtle bg-surface-muted/40 p-3 flex items-center justify-between text-[11px] font-mono text-text-secondary">
-                  <span className="flex items-center gap-2">
-                    <Layers className="w-3.5 h-3.5 text-telemetry" />
-                    Geofence Radius &amp; Heatmap Ready
-                  </span>
-                  <Link href="/reports" className="text-telemetry hover:underline">
-                    Reports →
-                  </Link>
+                <div className="p-3">
+                  <div className="cad-label">FORMATS</div>
+                  <div className="font-mono text-xs font-medium text-text-primary mt-1">
+                    GhostESP / WiGLE
+                  </div>
+                </div>
+                <div className="p-3">
+                  <div className="cad-label">EXPORTS</div>
+                  <div className="font-mono text-xs font-medium text-text-primary mt-1">
+                    HTML · MD · CSV · JSON
+                  </div>
                 </div>
               </div>
+            </div>
+
+            <div className="lg:col-span-6">
+              <LandingWorkspacePanel />
             </div>
           </div>
         </section>
 
-        {/* 3-Step Flow */}
-        <section className="border-t border-b border-border bg-surface">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 py-12">
-            <div className="mb-8">
-              <div className="cad-label">HOW IT WORKS</div>
-              <h2 className="font-display text-2xl font-semibold tracking-tight mt-1">
-                From raw scan CSV to clear insights in 3 steps
-              </h2>
+        {/* Capabilities & Workflow */}
+        <section className="border-t border-border bg-surface">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 py-14 space-y-8">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-6 border-b border-border">
+              <div>
+                <div className="cad-label">WORKFLOW</div>
+                <h2 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight mt-1">
+                  From raw CSV capture to structured audit
+                </h2>
+              </div>
+              <Link
+                href="/networks"
+                className="font-mono text-xs uppercase tracking-wider text-telemetry hover:underline inline-flex items-center gap-1.5 shrink-0"
+              >
+                <span>Browse Network Inventory</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-3 border border-border divide-y md:divide-y-0 md:divide-x divide-border">
               {WORKFLOW_STEPS.map((item) => (
                 <div
                   key={item.step}
-                  className="border border-border bg-bg p-5 flex flex-col justify-between gap-5"
+                  className="bg-bg p-6 flex flex-col justify-between gap-6"
                 >
                   <div>
-                    <div className="font-mono text-xs text-telemetry tracking-widest">
+                    <div className="font-mono text-xs text-telemetry font-semibold">
                       STEP {item.step}
                     </div>
-                    <h3 className="font-display text-lg font-semibold mt-1.5">
+                    <h3 className="font-display text-lg font-semibold mt-2">
                       {item.title}
                     </h3>
-                    <p className="text-xs text-text-secondary leading-relaxed mt-2">
+                    <p className="text-xs sm:text-sm text-text-secondary leading-relaxed mt-2">
                       {item.description}
                     </p>
                   </div>
+
                   <Link
                     href={item.href}
-                    className="inline-flex items-center gap-1.5 text-xs font-mono text-telemetry hover:underline uppercase tracking-wider"
+                    className="inline-flex items-center justify-between border border-border bg-surface px-3.5 py-2.5 text-xs font-mono uppercase tracking-wider text-text-primary hover:border-telemetry hover:text-telemetry transition-colors"
                   >
                     <span>{item.cta}</span>
                     <ArrowRight className="w-3.5 h-3.5" />
@@ -282,71 +159,73 @@ export default function LandingPage() {
                 </div>
               ))}
             </div>
-          </div>
-        </section>
 
-        {/* Capabilities Grid */}
-        <section className="max-w-7xl mx-auto px-4 sm:px-6 py-14">
-          <div className="mb-8">
-            <div className="cad-label">WORKSTATION MODULES</div>
-            <h2 className="font-display text-2xl font-semibold tracking-tight mt-1">
-              Everything you need to explore &amp; document wireless coverage
-            </h2>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {CAPABILITIES.map((cap) => {
-              const Icon = cap.icon;
-              return (
-                <Link
-                  key={cap.title}
-                  href={cap.href}
-                  className="border border-border bg-surface p-5 hover:border-telemetry transition-colors flex flex-col justify-between gap-4 group"
-                >
-                  <div>
-                    <div className="w-9 h-9 border border-border bg-bg flex items-center justify-center mb-4">
-                      <Icon className="w-4 h-4 text-telemetry" />
-                    </div>
-                    <h3 className="font-display text-base font-semibold group-hover:text-telemetry transition-colors">
-                      {cap.title}
-                    </h3>
-                    <p className="text-xs text-text-secondary leading-relaxed mt-2">
-                      {cap.description}
-                    </p>
-                  </div>
-                  <span className="text-[11px] font-mono text-text-muted group-hover:text-telemetry uppercase tracking-wider">
-                    Open Module →
-                  </span>
-                </Link>
-              );
-            })}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
+              <FeatureNote
+                icon={ShieldCheck}
+                title="Conservative Auth Classification"
+                text="Separates WPA2/WPA3 Protected, OWE Enhanced Open, explicit Open, and ambiguous capability-only tags without false alarms."
+              />
+              <FeatureNote
+                icon={Compass}
+                title="2D Geofence + 3D Signal View"
+                text="Filter heatmaps and BSSID towers to any 25m–2000m circle on the map, with GPS accuracy rings and receiver-position disclaimers."
+              />
+              <FeatureNote
+                icon={FileText}
+                title="Authorized Resilience Lab"
+                text="Dedicated isolated logbook for IEEE 802.11w (PMF) verification records—kept completely separate from passive wardriving stats."
+              />
+            </div>
           </div>
         </section>
       </main>
 
-      {/* Footer */}
-      <footer className="border-t border-border bg-surface py-5">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 flex flex-wrap items-center justify-between gap-3 text-[11px] font-mono text-text-muted">
-          <span>GHOST INTEL // GEOSPATIAL WI-FI INTELLIGENCE WORKSTATION</span>
-          <div className="flex flex-wrap items-center gap-4">
-            <Link href="/dashboard" className="hover:text-text-primary">
+      <footer className="border-t border-border bg-surface py-6">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 flex flex-wrap items-center justify-between gap-4 text-[11px] font-mono text-text-muted">
+          <div className="flex items-center gap-2.5">
+            <span className="w-2 h-2 bg-telemetry inline-block" aria-hidden="true" />
+            <span>GHOST INTEL // WI-FI TELEMETRY WORKSTATION</span>
+          </div>
+          <div className="flex flex-wrap items-center gap-5">
+            <Link href="/dashboard" className="hover:text-text-primary transition-colors">
               Dashboard
             </Link>
-            <Link href="/upload" className="hover:text-text-primary">
+            <Link href="/upload" className="hover:text-text-primary transition-colors">
               Upload
             </Link>
-            <Link href="/map" className="hover:text-text-primary">
+            <Link href="/map" className="hover:text-text-primary transition-colors">
               Map &amp; Geofence
             </Link>
-            <Link href="/networks" className="hover:text-text-primary">
+            <Link href="/networks" className="hover:text-text-primary transition-colors">
               Networks
             </Link>
-            <Link href="/reports" className="hover:text-text-primary">
+            <Link href="/reports" className="hover:text-text-primary transition-colors">
               Reports
             </Link>
           </div>
         </div>
       </footer>
+    </div>
+  );
+}
+
+function FeatureNote({
+  icon: Icon,
+  title,
+  text,
+}: {
+  icon: React.ComponentType<{ className?: string }>;
+  title: string;
+  text: string;
+}) {
+  return (
+    <div className="border border-border bg-bg p-4 space-y-1.5">
+      <div className="flex items-center gap-2 font-display text-sm font-semibold text-text-primary">
+        <Icon className="w-4 h-4 text-telemetry shrink-0" />
+        <span>{title}</span>
+      </div>
+      <p className="text-xs text-text-secondary leading-relaxed">{text}</p>
     </div>
   );
 }
